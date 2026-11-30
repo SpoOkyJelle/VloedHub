@@ -28,7 +28,7 @@ var TRIGGERS = {
   sunrise: 1, sunset: 1, webhook_trigger: 1, mqtt_trigger: 1,
   afval_pickup: 1, price_below: 1, price_above: 1, fridge_temp_above: 1, device_offline: 1,
   dish_started: 1, dish_done: 1, dish_alert: 1, person_home: 1, person_away: 1,
-  shower_started: 1, humidity_above: 1, manual_trigger: 1
+  shower_started: 1, humidity_above: 1, manual_trigger: 1, doorbell: 1
 };
 
 var LOGIC = { delay: 1, time_window: 1, condition: 1 };
@@ -1032,6 +1032,28 @@ function triggerWebhook(token, db) {
   });
 }
 
+// ── Deurbel-trigger ────────────────────────────────────────────────────────
+// Aangeroepen door de camera-service zodra er op de Reolink-deurbel wordt gedrukt. Vuurt elke
+// 'doorbell'-triggernode in een ingeschakelde flow. De debounce (één bezoeker) zit in camera.js.
+function triggerDoorbell(db) {
+  db.all('SELECT * FROM flows WHERE enabled = 1', function(err, rows) {
+    if (err || !rows) return;
+    rows.forEach(function(flow) {
+      try {
+        var data  = JSON.parse(flow.data || '{}');
+        if (!data.drawflow) return;
+        var nodes = (data.drawflow.Home || {}).data || {};
+        Object.values(nodes).forEach(function(node) {
+          if (node.name === 'doorbell') {
+            console.log('[Flow] doorbell — flow ' + flow.id + ' "' + flow.name + '"');
+            traverseOutputs(node, nodes, lastCtx, flow.id);
+          }
+        });
+      } catch(e) {}
+    });
+  });
+}
+
 // ── MQTT trigger setup (called once at server start) ──────────────────────
 function startMqttTriggers(db) {
   var mqttSvc = require('./mqtt');
@@ -1064,6 +1086,7 @@ function startMqttTriggers(db) {
 module.exports = {
   runFlow: runFlow,
   triggerWebhook: triggerWebhook,
+  triggerDoorbell: triggerDoorbell,
   start: function(db) {
     defaults.ensureDefaultFlows(db);
     startMqttTriggers(db);

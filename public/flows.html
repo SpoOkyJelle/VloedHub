@@ -163,6 +163,10 @@
           </div>
 
           <div class="palette-group-label" data-group="triggers-apparaten">Triggers — Apparaten<i class="fa-solid fa-chevron-down chevron"></i></div>
+          <div class="palette-node" draggable="true" data-node="doorbell" data-tooltip="Triggert zodra er op de Reolink-deurbel wordt gedrukt." ondragstart="drag(event)">
+            <i class="fa-solid fa-bell" style="color:var(--accent)"></i>
+            <div><div class="palette-node-name">Er wordt aangebeld</div><div class="palette-node-desc">Reolink-deurbel</div></div>
+          </div>
           <div class="palette-node" draggable="true" data-node="wash_started" data-tooltip="Triggert zodra de wasmachine een nieuwe wascyclus begint." ondragstart="drag(event)">
             <i class="fa-solid fa-rotate" style="color:var(--blue)"></i>
             <div><div class="palette-node-name">Wasmachine start</div><div class="palette-node-desc">Wascyclus begint</div></div>
@@ -559,6 +563,9 @@
     humidity_above: t('df-node-title--rain','fa-droplet','Luchtvochtigheid boven') +
       b(f('Drempel (%)','<input type="number" df-percent min="0" max="100" step="5">') + hint('Triggert één keer als de Tapo-badkamersensor boven de drempel komt. {vochtigheid} toont het percentage.')),
 
+    doorbell: t('df-node-title--notify','fa-bell','Er wordt aangebeld') +
+      b('<div class="df-node-hint">Triggert zodra er op de Reolink-deurbel wordt gedrukt. Vereist dat de camera-module aanstaat en de deurbel is ingesteld bij Instellingen → Camera.</div>'),
+
     wash_started: t('df-node-title--wash-start','fa-rotate','Wasmachine start') +
       b('<div class="df-node-hint">Triggert zodra de wasmachine begint met wassen.</div>'),
 
@@ -818,6 +825,7 @@
     temp_above:      { room: '', temp: '25' },
     temp_below:      { room: '', temp: '18' },
     weather_rain:    { probability: '70' },
+    doorbell:        {},
     shower_started:  {},
     humidity_above:  { percent: '75' },
     wash_started:    {},
@@ -860,8 +868,8 @@
   };
 
   // triggers: 0 inputs, 1 output — logic: 1 in, 1 out — condition: 1 in, 2 out — actions: 1 in, 0 out
-  var NODE_INPUTS  = { price_below:0, price_above:0, afval_pickup:0, fridge_temp_above:0, device_offline:0, scene:1, timer:0, sunrise:0, sunset:0, power_above:0, power_below:0, solar_above:0, solar_below:0, voltage_dip:0, phase_imbalance:0, gas_above:0, temp_above:0, temp_below:0, weather_rain:0, shower_started:0, humidity_above:0, wash_started:0, wash_done:0, dish_started:0, dish_done:0, dish_alert:0, person_home:0, person_away:0, delay:1, time_window:1, condition:1, relay_on:1, relay_off:1, led_on:1, led_off:1, led_effect:1, notify:1, manual_trigger:0, webhook_trigger:0, mqtt_trigger:0, webhook:1, webhook_message:1, dim_to:1, dim_relative:1, color_temp:1, adaptive_light:1, wake_light:1, flash:1, telegram:1, mqtt_publish:1, tapo_bell:1, tado_set:1 };
-  var NODE_OUTPUTS = { price_below:1, price_above:1, afval_pickup:1, fridge_temp_above:1, device_offline:1, scene:0, timer:1, sunrise:1, sunset:1, power_above:1, power_below:1, solar_above:1, solar_below:1, voltage_dip:1, phase_imbalance:1, gas_above:1, temp_above:1, temp_below:1, weather_rain:1, shower_started:1, humidity_above:1, wash_started:1, wash_done:1, dish_started:1, dish_done:1, dish_alert:1, person_home:1, person_away:1, delay:1, time_window:1, condition:2, relay_on:0, relay_off:0, led_on:0, led_off:0, led_effect:0, notify:0, manual_trigger:1, webhook_trigger:1, mqtt_trigger:1, webhook:0, webhook_message:0, dim_to:0, dim_relative:0, color_temp:0, adaptive_light:0, wake_light:0, flash:0, telegram:0, mqtt_publish:0, tapo_bell:0, tado_set:0 };
+  var NODE_INPUTS  = { price_below:0, price_above:0, afval_pickup:0, fridge_temp_above:0, device_offline:0, scene:1, timer:0, sunrise:0, sunset:0, power_above:0, power_below:0, solar_above:0, solar_below:0, voltage_dip:0, phase_imbalance:0, gas_above:0, temp_above:0, temp_below:0, weather_rain:0, doorbell:0, shower_started:0, humidity_above:0, wash_started:0, wash_done:0, dish_started:0, dish_done:0, dish_alert:0, person_home:0, person_away:0, delay:1, time_window:1, condition:1, relay_on:1, relay_off:1, led_on:1, led_off:1, led_effect:1, notify:1, manual_trigger:0, webhook_trigger:0, mqtt_trigger:0, webhook:1, webhook_message:1, dim_to:1, dim_relative:1, color_temp:1, adaptive_light:1, wake_light:1, flash:1, telegram:1, mqtt_publish:1, tapo_bell:1, tado_set:1 };
+  var NODE_OUTPUTS = { price_below:1, price_above:1, afval_pickup:1, fridge_temp_above:1, device_offline:1, scene:0, timer:1, sunrise:1, sunset:1, power_above:1, power_below:1, solar_above:1, solar_below:1, voltage_dip:1, phase_imbalance:1, gas_above:1, temp_above:1, temp_below:1, weather_rain:1, doorbell:1, shower_started:1, humidity_above:1, wash_started:1, wash_done:1, dish_started:1, dish_done:1, dish_alert:1, person_home:1, person_away:1, delay:1, time_window:1, condition:2, relay_on:0, relay_off:0, led_on:0, led_off:0, led_effect:0, notify:0, manual_trigger:1, webhook_trigger:1, mqtt_trigger:1, webhook:0, webhook_message:0, dim_to:0, dim_relative:0, color_temp:0, adaptive_light:0, wake_light:0, flash:0, telegram:0, mqtt_publish:0, tapo_bell:0, tado_set:0 };
 
   // ── Init Drawflow ──────────────────────────────────────────────────────
   var editor = new Drawflow(document.getElementById('drawflow'));
@@ -1757,6 +1765,7 @@
       { type:'humidity_above',  icon:'fa-droplet',                  color:'var(--blue)',   name:'Luchtvochtigheid boven', desc:'Tapo-sensor > X%' }
     ]},
     { group: 'Triggers — Apparaten', nodes: [
+      { type:'doorbell',        icon:'fa-bell',                     color:'var(--accent)', name:'Er wordt aangebeld',  desc:'Reolink-deurbel' },
       { type:'wash_started',    icon:'fa-rotate',                   color:'var(--blue)',   name:'Wasmachine start',    desc:'Wascyclus begint' },
       { type:'wash_done',       icon:'fa-shirt',                    color:'var(--green)',  name:'Wasmachine klaar',    desc:'Wascyclus voltooid' },
       { type:'dish_started',    icon:'fa-sink',                     color:'var(--blue)',   name:'Vaatwasser start',    desc:'Programma begint' },

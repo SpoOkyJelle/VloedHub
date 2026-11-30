@@ -5,6 +5,8 @@ var path = require("path");
 var discord = require("./discord");
 var modules = require("./modules");
 var party = require("./party");
+var flowrunner = require("./flowrunner");
+var db = require("../db/setup");
 
 // Beeld van de Reolink-deurbel: een momentopname (JPEG) via de HTTP-API van de camera.
 // Het adres en de inloggegevens staan in data/camera.json (niet in git) en zijn in te stellen bij
@@ -171,6 +173,8 @@ function checkBell() {
     bell.ringAt = Date.now();
     // in de feeststand telt dit als een gast en verwelkomt de gang hem
     party.ring(bell.ringAt);
+    // flows met een "deurbel"-trigger starten
+    flowrunner.triggerDoorbell(db);
     var at = bell.ringAt, message = "🔔 **Er wordt aangebeld**";
     // meteen een nieuwe opname, niet die van een eerdere kijker; lukt dat niet, dan gaat de melding zonder foto weg
     fetchSnapshot(function(snapErr, image) {
