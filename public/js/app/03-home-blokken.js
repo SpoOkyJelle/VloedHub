@@ -93,7 +93,7 @@ var layoutEditMode = false;
 function layoutKey(screenIdx) { return screenIdx === 0 && KIOSK && layoutConfig.kiosk ? 'kiosk' : String(screenIdx); }
 
 // Blokken die bij een module horen verdwijnen als die module uit staat
-var BLOCK_MODULE = { outages:'storingen', rain:'regen', traffic:'files', p2000:'p2000', ziggo:'ziggo', internet:'internet', camera:'camera',weather:'weather', afval:'afval', led_default:'lights', led_keuken:'lights', led_gang:'lights', led_tv_meubel:'lights', relay_gang:'lights', scenes:'lights', fridge:'fridge', temperature_grid:'temperature', chart_temp_mini:'temperature', esphome_grid:'esphome', wasmachine_quick:'wasmachine', gas_today:'gas', tado_heating:'tado' };
+var BLOCK_MODULE = { outages:'storingen', rain:'regen', traffic:'files', p2000:'p2000', ziggo:'ziggo', internet:'internet', camera:'camera',weather:'weather', afval:'afval', led_default:'lights', led_keuken:'lights', led_gang:'lights', led_tv_meubel:'lights', relay_gang:'lights', scenes:'lights', fridge:'fridge', temperature_grid:'temperature', chart_temp_mini:'temperature', esphome_grid:'esphome', wasmachine_quick:'wasmachine', gas_today:'gas', tado_heating:'tado', character_select:'aanwezigheid' };
 function blockEnabled(type) { return !BLOCK_MODULE[type] || moduleOn(BLOCK_MODULE[type]); }
 
 var BLOCKS = {
@@ -223,6 +223,87 @@ var BLOCKS = {
   'tado_heating': {label:'Verwarming (tado)',icon:'fa-temperature-arrow-up',dynamic:true,
     render:function(el){el.innerHTML='<div class="section-title">Verwarming</div><div class="temp-grid" id="dyn-tado-grid"></div>';},
     refresh:function(){fetch('/api/tado').then(function(r){return r.json();}).then(function(d){var g=document.getElementById('dyn-tado-grid');if(!g)return;var rooms=(d.zones||[]).filter(function(z){return z.view!=='thuis'&&z.view!=='hidden';});if(!d.linked||!rooms.length){g.innerHTML='<div class="temp-card"><div class="temp-room">'+(d.linked?'Geen kamers hier':'Niet gekoppeld')+'</div></div>';return;}g.innerHTML=rooms.map(function(z){var sub=z.power==='OFF'?'uit':(z.setpoint!=null?'→ '+nlNum(z.setpoint,z.setpoint%1?1:0)+'°':'');if(z.online&&z.heatingPower>0)sub+=(sub?' · ':'')+'🔥 '+Math.round(z.heatingPower)+'%';var icon=!z.online?'fa-plug-circle-xmark':z.heatingPower>0?'fa-fire':'fa-temperature-half';return '<div class="temp-card"><i class="fa-solid '+icon+'"></i><div class="temp-room">'+escHtml(z.name)+'</div><div class="temp-value">'+(z.temperature!=null?nlNum(z.temperature,1):'—')+' °C</div><div class="temp-age">'+sub+'</div></div>';}).join('');}).catch(function(){});}
+  },
+  // "Character select": elke huisgenoot uit "Wie is thuis" als personage. Thuis = vol in kleur (unlocked),
+  // weg = donker silhouet (nog niet unlocked). Tik op een tegel om er een foto voor te kiezen.
+  'character_select': {label:'Wie is thuis (characters)',icon:'fa-user-group',dynamic:true,
+    render:function(el){el.innerHTML='<div class="card char-card"><div class="chart-title">Wie is thuis</div><div class="char-grid" id="blk-char-grid"></div></div>';},
+    refresh:function(){refreshCharacterSelect();}
   }
 };
+
+// ── Character select ──
+// Hergebruikt het foto-snijden van de profielfoto's (zie 10-gebruikers.js): in de browser vierkant snijden en
+// verkleinen, zodat er maar een klein JPEG'je naar de server gaat. De foto hoort op naam bij de persoon.
+var CHAR_PHOTO_SIZE = 256;
+var charPhotoFor = null, charPeople = [];
+function charFileInput() {
+  var input = document.getElementById('char-photo-file');
+  if (!input) {
+    input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*'; input.id = 'char-photo-file'; input.hidden = true;
+    input.onchange = function() { charPhotoChosen(input); };
+    document.body.appendChild(input);
+  }
+  return input;
+}
+function refreshCharacterSelect() {
+  var grid = document.getElementById('blk-char-grid');
+  if (!grid) return;
+  fetch('/api/presence').then(function(r){return r.json();}).then(function(d) {
+    var people = d.people || [];
+    charPeople = people;
+    if (!people.length) { grid.innerHTML = '<div class="char-empty">Nog geen huisgenoten. Meld telefoons aan bij Instellingen, of zet tado°-geofencing aan.</div>'; return; }
+    grid.innerHTML = people.map(function(p, i) {
+      var portrait = p.photo
+        ? '<img class="char-img" src="/api/presence/character/' + encodeURIComponent(p.slug) + '.jpg?v=' + p.photo + '" alt="">'
+        : '<i class="fa-solid fa-user char-img-none"></i>';
+      var remove = p.photo ? '<span class="char-remove" title="Foto weghalen" role="button" tabindex="0" aria-label="Foto van ' + escHtml(p.name) + ' weghalen" onclick="event.stopPropagation();removeCharacterPhoto(' + i + ')"><i class="fa-solid fa-xmark"></i></span>' : '';
+      return '<button class="char-tile ' + (p.home ? 'unlocked' : 'locked') + '" onclick="pickCharacterPhoto(' + i + ')" aria-label="' + escHtml(p.name) + (p.home ? ' is thuis' : ' is weg') + ', tik om een foto te kiezen">' +
+        '<span class="char-portrait">' + portrait + '<span class="char-lock"><i class="fa-solid fa-lock"></i></span></span>' +
+        '<span class="char-name">' + escHtml(p.name) + '</span>' +
+        '<span class="char-badge">' + (p.home ? 'Thuis' : 'Weg') + '</span>' + remove +
+        '</button>';
+    }).join('');
+  }).catch(function(){});
+}
+function pickCharacterPhoto(i) {
+  if (layoutEditMode) return;
+  var p = charPeople[i];
+  if (!p) return;
+  charPhotoFor = p.name;
+  var input = charFileInput();
+  input.value = '';
+  input.click();
+}
+function charPhotoChosen(input) {
+  var file = input.files && input.files[0], name = charPhotoFor;
+  if (!file || !name) return;
+  var url = URL.createObjectURL(file), img = new Image();
+  img.onload = function() {
+    var side = Math.min(img.naturalWidth, img.naturalHeight), canvas = document.createElement('canvas');
+    canvas.width = canvas.height = CHAR_PHOTO_SIZE;
+    canvas.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, CHAR_PHOTO_SIZE, CHAR_PHOTO_SIZE);
+    URL.revokeObjectURL(url);
+    saveCharacterPhoto(name, canvas.toDataURL('image/jpeg', 0.85));
+  };
+  img.onerror = function() { URL.revokeObjectURL(url); toast('Deze foto kan niet geopend worden', 'error'); };
+  img.src = url;
+}
+function saveCharacterPhoto(name, image) {
+  fetch('/api/presence/character', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name: name, image: image })})
+    .then(function(r){return r.json();}).then(function(d) {
+      if (!d.ok) { toast(d.error || 'Opslaan mislukt', 'error'); return; }
+      toast(image ? 'Foto opgeslagen' : 'Foto weggehaald', 'ok');
+      refreshCharacterSelect();
+    }).catch(function() { toast('Verbindingsfout', 'error'); });
+}
+function removeCharacterPhoto(i) {
+  var p = charPeople[i];
+  if (p) saveCharacterPhoto(p.name, null);
+}
+// Thuis/weg verandert buiten de trage blok-ververs om: zolang Home open staat elke halve minuut bijwerken
+setInterval(function() {
+  if (currentScreen === 0 && !document.hidden && !layoutEditMode && blockEnabled('character_select') && document.getElementById('blk-char-grid')) refreshCharacterSelect();
+}, 30000);
 

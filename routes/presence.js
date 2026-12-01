@@ -1,5 +1,7 @@
+var fs = require("fs");
 var presence = require("../services/presence");
 var discord = require("../services/discord");
+var characters = require("../services/characters");
 
 function json(res, status, data) {
   res.writeHead(status, { "Content-Type": "application/json" });
@@ -57,6 +59,30 @@ module.exports = function(req, res) {
   if (req.method === "POST" && req.url === "/api/presence/remove") {
     readBody(req, res, function(data) {
       presence.remove(data.id);
+      json(res, 200, Object.assign({ ok: true }, presence.getStatus(req)));
+    });
+    return true;
+  }
+
+  // De "character select"-foto van een huisgenoot (Home-blok). Een foto verandert pas bij een nieuwe upload,
+  // en die krijgt een nieuwe versie in de URL, dus de browser mag hem lang bewaren.
+  var charImg = req.method === "GET" && req.url.split("?")[0].match(/^\/api\/presence\/character\/([a-z0-9-]{1,40})\.jpg$/);
+  if (charImg) {
+    var file = characters.photoFile(charImg[1]);
+    if (!file) { json(res, 404, { error: "Geen foto" }); return true; }
+    fs.readFile(file, function(err, image) {
+      if (err) return json(res, 404, { error: "Geen foto" });
+      res.writeHead(200, { "Content-Type": "image/jpeg", "Content-Length": image.length, "Cache-Control": "private, max-age=604800, immutable" });
+      res.end(image);
+    });
+    return true;
+  }
+
+  // Een character-foto zetten of weghalen (image: null); de server koppelt hem op naam aan de persoon
+  if (req.method === "POST" && req.url === "/api/presence/character") {
+    readBody(req, res, function(data) {
+      var err = characters.setPhoto(data.name, data.image);
+      if (err) return json(res, 400, { ok: false, error: err });
       json(res, 200, Object.assign({ ok: true }, presence.getStatus(req)));
     });
     return true;

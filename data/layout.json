@@ -59,6 +59,10 @@
     {
       "type": "standby",
       "size": "1"
+    },
+    {
+      "type": "character_select",
+      "size": "1"
     }
   ],
   "kiosk": [

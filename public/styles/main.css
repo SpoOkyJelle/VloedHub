@@ -730,6 +730,120 @@ to {
   font-size:var(--fs-2xs);
   color:var(--dim);
   font-family:monospace}
+/* Character select: huisgenoten als personages, thuis = unlocked (vol in kleur), weg = donker silhouet */
+.char-card {
+  display:flex;
+  flex-direction:column;
+  gap:0.6rem}
+.char-grid {
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:0.45rem}
+.char-tile {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:0.3rem;
+  padding:0.45rem 0.35rem 0.4rem;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--r-md);
+  cursor:pointer;
+  text-align:center;
+  overflow:hidden;
+  transition:transform 0.15s ease,border-color 0.3s ease,box-shadow 0.3s ease}
+.char-tile:hover {
+  transform:translateY(-2px)}
+.char-portrait {
+  position:relative;
+  width:100%;
+  aspect-ratio:1/1;
+  border-radius:var(--r-md);
+  overflow:hidden;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:
+    radial-gradient(120% 120% at 50% 0%,rgba(var(--accent-rgb,141,178,85),0.18),transparent 70%),
+    var(--surface-2,rgba(127,127,127,0.12))}
+.char-img {
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  display:block;
+  transition:filter 0.4s ease,opacity 0.4s ease}
+.char-img-none {
+  font-size:2rem;
+  color:var(--dim);
+  transition:opacity 0.4s ease}
+/* het slotje en een donkere waas liggen over een nog-niet-unlocked character */
+.char-lock {
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:1.5rem;
+  color:rgba(255,255,255,0.85);
+  background:rgba(8,10,14,0.55);
+  opacity:0;
+  transition:opacity 0.4s ease}
+.char-name {
+  font-size:var(--fs-xs);
+  font-weight:700;
+  color:var(--text);
+  letter-spacing:-0.01em;
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  transition:color 0.3s ease}
+.char-badge {
+  font-size:var(--fs-2xs);
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:0.06em}
+/* Unlocked: thuis, vol in kleur met een zachte gloed */
+.char-tile.unlocked {
+  border-color:rgba(var(--accent-rgb,141,178,85),0.55);
+  box-shadow:0 0 0 1px rgba(var(--accent-rgb,141,178,85),0.25),0 6px 18px rgba(var(--accent-rgb,141,178,85),0.12)}
+.char-tile.unlocked .char-badge {
+  color:var(--green-l)}
+/* Locked: weg, donker silhouet met slotje, naam gedimd */
+.char-tile.locked .char-img {
+  filter:grayscale(1) brightness(0.12) contrast(1.1)}
+.char-tile.locked .char-img-none {
+  opacity:0.25}
+.char-tile.locked .char-lock {
+  opacity:1}
+.char-tile.locked .char-name {
+  color:var(--muted)}
+.char-tile.locked .char-badge {
+  color:var(--dim)}
+.char-remove {
+  position:absolute;
+  top:0.35rem;
+  right:0.35rem;
+  width:1.4rem;
+  height:1.4rem;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:50%;
+  font-size:0.7rem;
+  color:#fff;
+  background:rgba(8,10,14,0.6);
+  opacity:0;
+  transition:opacity 0.2s ease}
+.char-tile:hover .char-remove,
+.char-tile:focus-within .char-remove {
+  opacity:1}
+.char-empty {
+  grid-column:1/-1;
+  font-size:var(--fs-2xs);
+  color:var(--muted);
+  padding:0.4rem 0.2rem}
 /* Hide desktop-only nav items on mobile */
 .nav-item--desktop-only { display:none }
 @media(min-width:720px) {

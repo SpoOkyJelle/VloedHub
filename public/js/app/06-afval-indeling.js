@@ -295,7 +295,8 @@ function addBlock(screenIdx, type) {
   var cfg = layoutConfig[layoutKey(screenIdx)];
   if (!cfg) cfg = layoutConfig[layoutKey(screenIdx)] = [];
   if (cfg.find(function(b){ return b.type === type; })) return;
-  cfg.push({type: type, size: 'full'});
+  // de character-select is bedoeld als compact 1×1-vak; de rest vult standaard de volle breedte
+  cfg.push({type: type, size: type === 'character_select' ? '1' : 'full'});
   closeBlockPicker();
   flipAnimate(homeBlocks(), function() {
     removeEditBars(screenIdx);

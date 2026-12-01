@@ -13,6 +13,7 @@ data/notified.json
 data/presence.json
 data/users.json
 data/avatars/
+data/characters/
 data/party.json
 data/deurbel/
 data/eetpoll.json
