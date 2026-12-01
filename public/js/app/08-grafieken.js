@@ -219,6 +219,7 @@ function loadHeatingEff() {
     var gas = rows.map(function(r){ return r.gas != null ? Number(r.gas).toFixed(2) : null; });
     var eff = rows.map(function(r){ return r.m3_per_hdd != null ? Number(r.m3_per_hdd).toFixed(3) : null; });
     var outTemp = rows.map(function(r){ return r.out_temp != null ? Number(r.out_temp).toFixed(1) : null; });
+    var inTemp  = rows.map(function(r){ return r.in_temp  != null ? Number(r.in_temp).toFixed(1)  : null; });
 
     var effVals = rows.map(function(r){ return r.m3_per_hdd; }).filter(function(v){ return v != null; });
     var avgEff = effVals.length ? effVals.reduce(function(a,b){ return a+b; }, 0) / effVals.length : null;
@@ -236,7 +237,8 @@ function loadHeatingEff() {
       data: { labels: labels, datasets: [
         { label: 'Gas (m³)', data: gas, backgroundColor: 'rgba(249,115,22,0.45)', borderColor: '#F97316', borderWidth: 1, borderRadius: 3, yAxisID: 'y', order: 3 },
         { type: 'line', label: 'm³ per graaddag', data: eff, borderColor: '#38BDF8', backgroundColor: '#38BDF8', borderWidth: 2, pointRadius: 2, tension: 0.3, spanGaps: true, yAxisID: 'y1', order: 1 },
-        { type: 'line', label: 'Buitentemp (°C)', data: outTemp, borderColor: '#A78BFA', backgroundColor: '#A78BFA', borderWidth: 2, borderDash: [4, 3], pointRadius: 2, tension: 0.3, spanGaps: true, yAxisID: 'y2', order: 2 }
+        { type: 'line', label: 'Buitentemp (°C)', data: outTemp, borderColor: '#A78BFA', backgroundColor: '#A78BFA', borderWidth: 2, borderDash: [4, 3], pointRadius: 2, tension: 0.3, spanGaps: true, yAxisID: 'y2', order: 2 },
+        { type: 'line', label: 'Binnentemp (°C)', data: inTemp, borderColor: '#F43F5E', backgroundColor: '#F43F5E', borderWidth: 2, pointRadius: 2, tension: 0.3, spanGaps: true, yAxisID: 'y2', order: 1 }
       ]},
       options: { responsive: true, maintainAspectRatio: false,
         plugins: {
@@ -245,6 +247,7 @@ function loadHeatingEff() {
             var v = ctx.parsed.y;
             if (v == null) return null;
             if (ctx.dataset.label === 'Buitentemp (°C)') return 'Buitentemp: ' + nlNum(v, 1) + ' °C';
+            if (ctx.dataset.label === 'Binnentemp (°C)') return 'Binnentemp: ' + nlNum(v, 1) + ' °C';
             if (ctx.dataset.label === 'm³ per graaddag') return 'm³/graaddag: ' + nlNum(v, 3);
             return 'Gas: ' + nlNum(v, 2) + ' m³';
           } } }

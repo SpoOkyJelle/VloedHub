@@ -196,15 +196,6 @@
     <div class='stat-card'><div class='stat-label'>Gisteren</div><div class='stat-value gas-c' id='gas-yesterday'>—<span class='stat-unit'>m³</span></div></div>
   </div>
 
-  <div class='chart-card'>
-    <div class='chart-header'><span class='chart-title'>Gas dagverbruik (30 dgn)</span></div>
-    <div class='chart-wrap'><canvas id='chart-gas'></canvas></div>
-  </div>
-  <div class='chart-card'>
-    <div class='chart-header'><span class='chart-title'>Gas per maand</span><span class='power-sub' id='gas-monthly-note'></span></div>
-    <div class='chart-wrap'><canvas id='chart-gas-monthly'></canvas></div>
-  </div>
-
   <div data-module='tado' class='stats-grid'>
     <div class='stat-card'><div class='stat-label'>Stookefficiëntie (gem.)</div><div class='stat-value' id='heat-eff-avg'>—</div><div class='power-sub' id='heat-eff-room'></div></div>
     <div class='stat-card'><div class='stat-label'>Laatste dag</div><div class='stat-value' id='heat-eff-last'>—</div><div class='power-sub'>lager = zuiniger</div></div>
@@ -213,6 +204,15 @@
     <div class='chart-header'><span class='chart-title'>Stookefficiëntie (30 dgn)</span><span class='power-sub'>gas ÷ graaddagen · buitentemp weggerekend</span></div>
     <div class='chart-wrap'><canvas id='chart-heating-eff'></canvas></div>
     <div class='power-sub' id='heat-eff-note' style='padding:0 12px 10px'></div>
+  </div>
+
+  <div class='chart-card'>
+    <div class='chart-header'><span class='chart-title'>Gas per maand</span><span class='power-sub' id='gas-monthly-note'></span></div>
+    <div class='chart-wrap'><canvas id='chart-gas-monthly'></canvas></div>
+  </div>
+  <div class='chart-card'>
+    <div class='chart-header'><span class='chart-title'>Gas dagverbruik (30 dgn)</span></div>
+    <div class='chart-wrap'><canvas id='chart-gas'></canvas></div>
   </div>
 
 </div>
