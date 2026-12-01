@@ -399,6 +399,58 @@ to {
   flex:1;
   position:relative;
   min-height:170px}
+.chart-tools {
+  display:flex;
+  align-items:center;
+  gap:0.3rem}
+.chart-tools .tab {
+  min-height:1.9rem;
+  padding:0.22rem 0.65rem;
+  font-size:var(--fs-2xs)}
+.chart-tools .tab i {
+  font-size:var(--fs-2xs);
+  opacity:0.85}
+/* Uitleg stookefficiëntie: de berekening als twee formuleblokken, kleuren gekoppeld aan de lijnen in de grafiek */
+.eff-lead {
+  margin:0;
+  color:var(--muted);
+  font-size:var(--fs-sm);
+  line-height:1.5}
+.eff-formula {
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:var(--r-md);
+  padding:0.7rem 0.8rem}
+.eff-formula-eq {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:0.4rem;
+  font-size:var(--fs-sm);
+  font-weight:700;
+  letter-spacing:0.01em}
+.eff-op {
+  color:var(--dim);
+  font-weight:600}
+.eff-term {
+  color:var(--text)}
+.eff-term.eff-in   { color:#F43F5E }
+.eff-term.eff-out  { color:#A78BFA }
+.eff-term.eff-gas  { color:#F97316 }
+.eff-term.eff-line { color:#38BDF8 }
+.eff-term.eff-hdd  { color:var(--accent-l) }
+.eff-formula-note {
+  margin:0.45rem 0 0;
+  color:var(--muted);
+  font-size:var(--fs-xs);
+  line-height:1.5}
+.eff-formula-note strong {
+  color:var(--text)}
+.eff-foot {
+  margin:0;
+  color:var(--dim);
+  font-size:var(--fs-xs);
+  line-height:1.5}
 .tab-bar {
   display:flex;
   gap:0.3rem;

@@ -210,9 +210,26 @@ function loadGasMonthly() {
 // Gas per dag (balk) tegen de efficiëntie m³ per graaddag (lijn). Graaddagen = woonkamer-setpoint boven de
 // buitentemperatuur, dus koude dagen zijn weggerekend: een oplopende lijn = écht minder zuinig stoken.
 var chartHeatingEff = null;
+// De efficiëntielijn (m³/graaddag) kan uit: dan blijft een schone weergave van gas + binnen/buitentemp over.
+// We onthouden de keuze lokaal zodat de grafiek 'm vasthoudt tussen bezoeken.
+var HEAT_EFF_KEY = 'vh-heating-eff-on';
+var heatingEffOn = (function(){ try { return localStorage.getItem(HEAT_EFF_KEY) !== '0'; } catch(e){ return true; } })();
+function syncEffToggle() {
+  var btn = document.getElementById('eff-toggle');
+  if (!btn) return;
+  btn.classList.toggle('active', heatingEffOn);
+  btn.setAttribute('aria-pressed', heatingEffOn ? 'true' : 'false');
+}
+function toggleHeatingEff() {
+  heatingEffOn = !heatingEffOn;
+  try { localStorage.setItem(HEAT_EFF_KEY, heatingEffOn ? '1' : '0'); } catch(e){}
+  syncEffToggle();
+  loadHeatingEff();
+}
 function loadHeatingEff() {
   var el = document.getElementById('chart-heating-eff');
   if (!el) return;
+  syncEffToggle();
   fetch('/api/heating/efficiency?days=30').then(function(r){return r.json();}).then(function(res) {
     var rows = (res && res.days) || [];
     var labels = rows.map(function(r){ return r.day.slice(5); });
@@ -231,15 +248,17 @@ function loadHeatingEff() {
     setEl('heat-eff-room', res && res.room ? 'referentie: ' + escHtml(res.room) : '');
     setEl('heat-eff-note', effVals.length ? '' : 'Nog te weinig data — vult zich zodra er gestookt is.');
 
+    var effDatasets = [
+      { label: 'Gas (m³)', data: gas, backgroundColor: 'rgba(249,115,22,0.45)', borderColor: '#F97316', borderWidth: 1, borderRadius: 3, yAxisID: 'y', order: 4 },
+      { type: 'line', label: 'Binnentemp (°C)', data: inTemp, borderColor: '#F43F5E', backgroundColor: '#F43F5E', borderWidth: 2, pointRadius: 2, tension: 0.3, spanGaps: true, yAxisID: 'y2', order: 2 },
+      { type: 'line', label: 'Buitentemp (°C)', data: outTemp, borderColor: '#A78BFA', backgroundColor: '#A78BFA', borderWidth: 2, borderDash: [4, 3], pointRadius: 2, tension: 0.3, spanGaps: true, yAxisID: 'y2', order: 3 }
+    ];
+    if (heatingEffOn) effDatasets.splice(1, 0, { type: 'line', label: 'm³ per graaddag', data: eff, borderColor: '#38BDF8', backgroundColor: '#38BDF8', borderWidth: 2, pointRadius: 2, tension: 0.3, spanGaps: true, yAxisID: 'y1', order: 1 });
+
     if (chartHeatingEff) chartHeatingEff.destroy();
     chartHeatingEff = new Chart(el, {
       type: 'bar',
-      data: { labels: labels, datasets: [
-        { label: 'Gas (m³)', data: gas, backgroundColor: 'rgba(249,115,22,0.45)', borderColor: '#F97316', borderWidth: 1, borderRadius: 3, yAxisID: 'y', order: 3 },
-        { type: 'line', label: 'm³ per graaddag', data: eff, borderColor: '#38BDF8', backgroundColor: '#38BDF8', borderWidth: 2, pointRadius: 2, tension: 0.3, spanGaps: true, yAxisID: 'y1', order: 1 },
-        { type: 'line', label: 'Buitentemp (°C)', data: outTemp, borderColor: '#A78BFA', backgroundColor: '#A78BFA', borderWidth: 2, borderDash: [4, 3], pointRadius: 2, tension: 0.3, spanGaps: true, yAxisID: 'y2', order: 2 },
-        { type: 'line', label: 'Binnentemp (°C)', data: inTemp, borderColor: '#F43F5E', backgroundColor: '#F43F5E', borderWidth: 2, pointRadius: 2, tension: 0.3, spanGaps: true, yAxisID: 'y2', order: 1 }
-      ]},
+      data: { labels: labels, datasets: effDatasets },
       options: { responsive: true, maintainAspectRatio: false,
         plugins: {
           legend: { labels: { color: CHART_TEXT, boxWidth: 10, font: { size: 11 } } },
@@ -255,8 +274,8 @@ function loadHeatingEff() {
         scales: {
           x: { ticks: { color: CHART_TICK, maxRotation: 45, font: { size: 11 } }, grid: { color: CHART_GRID } },
           y: { position: 'left', ticks: { color: CHART_TICK, font: { size: 11 } }, grid: { color: CHART_GRID }, beginAtZero: true, title: { display: true, text: 'Gas (m³)', color: CHART_TICK } },
-          y1: { position: 'right', ticks: { color: CHART_TICK, font: { size: 11 } }, grid: { drawOnChartArea: false }, beginAtZero: true, title: { display: true, text: 'm³/graaddag', color: CHART_TICK } },
-          y2: { position: 'right', display: false, grid: { drawOnChartArea: false } }
+          y1: { position: 'right', display: heatingEffOn, ticks: { color: CHART_TICK, font: { size: 11 } }, grid: { drawOnChartArea: false }, beginAtZero: true, title: { display: true, text: 'm³/graaddag', color: CHART_TICK } },
+          y2: { position: 'right', display: !heatingEffOn, ticks: { color: CHART_TICK, font: { size: 11 } }, grid: { drawOnChartArea: false }, title: { display: true, text: 'Temperatuur (°C)', color: CHART_TICK } }
         }
       }
     });

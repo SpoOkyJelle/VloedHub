@@ -201,7 +201,13 @@
     <div class='stat-card'><div class='stat-label'>Laatste dag</div><div class='stat-value' id='heat-eff-last'>—</div><div class='power-sub'>lager = zuiniger</div></div>
   </div>
   <div data-module='tado' class='chart-card'>
-    <div class='chart-header'><span class='chart-title'>Stookefficiëntie (30 dgn)</span><span class='power-sub'>gas ÷ graaddagen · buitentemp weggerekend</span></div>
+    <div class='chart-header'>
+      <span class='chart-title'>Stookefficiëntie (30 dgn)</span>
+      <div class='chart-tools'>
+        <button class='tab active' id='eff-toggle' aria-pressed='true' onclick='toggleHeatingEff()'><i class='fa-solid fa-chart-line'></i> Efficiëntie</button>
+        <button class='icon-btn icon-btn-sm' id='eff-info-btn' onclick="openModal('eff-info-overlay')" aria-label='Hoe wordt dit berekend?' title='Hoe wordt dit berekend?'><i class='fa-solid fa-circle-question'></i></button>
+      </div>
+    </div>
     <div class='chart-wrap'><canvas id='chart-heating-eff'></canvas></div>
     <div class='power-sub' id='heat-eff-note' style='padding:0 12px 10px'></div>
   </div>
@@ -614,6 +620,23 @@
   </div>
 </div>
 
+<div class='modal-overlay' id='eff-info-overlay'>
+  <div class='modal' role='dialog' aria-modal='true' aria-labelledby='eff-info-title'>
+    <div class='modal-head'><div class='modal-title' id='eff-info-title'><i class='fa-solid fa-fire-flame-simple'></i> Zo lezen we stookefficiëntie</div><button class='icon-btn' onclick="closeModal('eff-info-overlay')" aria-label='Sluiten'><i class='fa-solid fa-xmark'></i></button></div>
+    <div class='modal-body'>
+      <p class='eff-lead'>Hoeveel gas je stookt hangt vooral af van hoe koud het buiten is. Om tóch te zien of je zuiniger stookt, rekenen we de kou eruit.</p>
+      <div class='eff-formula'>
+        <div class='eff-formula-eq'><span class='eff-term eff-in'>binnentemp</span><span class='eff-op'>−</span><span class='eff-term eff-out'>buitentemp</span><span class='eff-op'>=</span><span class='eff-term eff-hdd'>graaddagen</span></div>
+        <p class='eff-formula-note'>Hoeveel graden je de woonkamer boven buiten houdt. Een koude dag telt zwaar, een zachte dag licht.</p>
+      </div>
+      <div class='eff-formula'>
+        <div class='eff-formula-eq'><span class='eff-term eff-gas'>gas</span><span class='eff-op'>÷</span><span class='eff-term eff-hdd'>graaddagen</span><span class='eff-op'>=</span><span class='eff-term eff-line'>m³ per graaddag</span></div>
+        <p class='eff-formula-note'>Het gas dat elke graad verschil je kost — de blauwe lijn. <strong>Lager is zuiniger</strong>, en koude en zachte dagen zijn nu eerlijk te vergelijken.</p>
+      </div>
+      <p class='eff-foot'>De woonkamer is de referentie. Dagen met minder dan één graaddag laten we weg: dan is de deling te wispelturig. Zet je de efficiëntie uit, dan zie je puur het gas naast de binnen- en buitentemperatuur.</p>
+    </div>
+  </div>
+</div>
 <script src='/js/modals.js'></script>
 <button class='fab show' id='layout-edit-btn' onclick='toggleLayoutEdit()' title='Indeling aanpassen' aria-label='Indeling van Home aanpassen' aria-pressed='false'><i class='fa-solid fa-pen-to-square'></i></button>
 <div class='modal-overlay' id='scene-modal-overlay'>
