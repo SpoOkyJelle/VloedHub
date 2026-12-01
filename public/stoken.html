@@ -13,57 +13,63 @@
 <script src='/vendor/chartjs/chart.umd.min.js'></script>
 </head><body>
 
-<div class='header'>
+<header class='top'>
   <div>
-    <h1><i class='fa-solid fa-fire-flame-simple'></i> Stookefficiëntie</h1>
-    <span class='note'>Gasverbruik per week · plak labels op dagen</span>
+    <h1><i class='fa-solid fa-fire-flame-simple'></i> Stoken</h1>
+    <p class='top-sub'>Gasverbruik per week, en wat thuiswerken kost.</p>
   </div>
   <a class='back' href='/'><i class='fa-solid fa-arrow-left'></i> Dashboard</a>
-</div>
+</header>
 
-<div class='wrap'>
+<main class='wrap'>
 
-  <section class='card'>
-    <div class='card-title'>Labels</div>
-    <p class='note'>Maak labels als “thuiswerkdag” of “vakantie” en plak ze hieronder op dagen. Zo zie je of je op bepaalde soorten dagen meer stookt dan normaal.</p>
-    <div id='label-list' class='chip-row'><div class='empty'>Laden…</div></div>
-    <form class='add-row' id='label-add' onsubmit='return createLabel(event)'>
+  <section class='hero' id='hero'><div class='empty'>Laden…</div></section>
+
+  <section class='labelbar' id='labelbar' hidden>
+    <div class='labelbar-chips' id='label-list'></div>
+    <form class='labelbar-add' id='label-add' onsubmit='return createLabel(event)'>
       <input id='label-name' type='text' maxlength='30' placeholder='Nieuw label, bijv. thuiswerkdag' aria-label='Naam van het nieuwe label'>
-      <button class='btn' type='submit'><i class='fa-solid fa-plus'></i> Toevoegen</button>
+      <button class='btn' type='submit'><i class='fa-solid fa-plus'></i> Label</button>
     </form>
   </section>
 
-  <section class='card'>
-    <div class='card-title'>Vergelijking per label</div>
-    <div id='compare'><div class='empty'>Laden…</div></div>
+  <section id='weeks'><div class='empty pad'>Laden…</div></section>
+
+  <section class='panel' id='compare-panel' hidden>
+    <h2 class='panel-title'>Alle labels</h2>
+    <div id='compare'></div>
   </section>
 
-  <div id='weeks'><div class='empty' style='padding:1.5rem'>Laden…</div></div>
-
-</div>
+</main>
 
 <script>
-var CHART_TICK = getComputedStyle(document.documentElement).getPropertyValue('--dim').trim() || '#7C8AA8';
-var CHART_TEXT = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#94A3B8';
-var CHART_GRID = getComputedStyle(document.documentElement).getPropertyValue('--chart-grid').trim() || 'rgba(255,255,255,0.05)';
+var ROOT = getComputedStyle(document.documentElement);
+function cssv(name, fb){ var v = ROOT.getPropertyValue(name).trim(); return v || fb; }
+var CHART_TICK = cssv('--dim', '#7C8AA8');
+var CHART_TEXT = cssv('--muted', '#94A3B8');
+var CHART_GRID = cssv('--chart-grid', 'rgba(255,255,255,0.05)');
 if (window.Chart) { Chart.defaults.font.family = "'Poppins', system-ui, sans-serif"; Chart.defaults.font.size = 11; Chart.defaults.color = CHART_TEXT; Chart.defaults.locale = 'nl-NL'; }
 
 var NL_WD = ['zo','ma','di','wo','do','vr','za'];
 var NL_MO = ['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+var SEL_KEY = 'vh-stoken-label';
 
-var labels = [];          // [{id,name,color}]
-var dayLabels = {};       // { "YYYY-MM-DD": [labelId,...] }
-var days = [];            // efficiency-rijen
-var weekCharts = [];      // Chart-instanties om op te ruimen bij hertekenen
+var labels = [];        // [{id,name,color}]
+var dayLabels = {};     // { "YYYY-MM-DD": [labelId,...] }
+var days = [];          // efficiency-rijen (day, gas, hdd, m3_per_hdd, out_temp, ...)
+var gasPrice = null;    // €/m³
+var selId = null;       // gekozen "thuiswerk"-label
+var weekCharts = [];
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-function nl(v,d){ if(v==null||v==='' || isNaN(v)) return '—'; return Number(v).toFixed(d==null?2:d).replace('.',','); }
+function nl(v,d){ if(v==null||v===''||isNaN(v)) return '—'; return Number(v).toFixed(d==null?2:d).replace('.',','); }
+function eur(v){ if(v==null||isNaN(v)) return '—'; return '€ '+Math.abs(v).toFixed(2).replace('.',','); }
 function labelById(id){ for(var i=0;i<labels.length;i++) if(labels[i].id===id) return labels[i]; return null; }
+function labelsOf(day){ return dayLabels[day] || []; }
 
 function dateOf(iso){ var p=iso.split('-'); return new Date(Number(p[0]),Number(p[1])-1,Number(p[2])); }
 function shortDate(iso){ var p=iso.split('-'); return NL_WD[dateOf(iso).getDay()]+' '+Number(p[2]); }
 function longDate(iso){ var p=iso.split('-'); return NL_WD[dateOf(iso).getDay()]+' '+Number(p[2])+' '+NL_MO[Number(p[1])-1]; }
-
 function isoWeek(date){
   var d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
   var dayNum = d.getUTCDay() || 7;
@@ -73,169 +79,230 @@ function isoWeek(date){
   return { year: d.getUTCFullYear(), week: weekNo };
 }
 function mondayOf(date){ var d=new Date(date); var off=(d.getDay()+6)%7; d.setDate(d.getDate()-off); return d; }
-function isoFromDate(d){ var m=('0'+(d.getMonth()+1)).slice(-2), day=('0'+d.getDate()).slice(-2); return d.getFullYear()+'-'+m+'-'+day; }
+function isoFromDate(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function hexA(hex,a){ var h=hex.replace('#',''); if(h.length===3) h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2]; var n=parseInt(h,16); return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')'; }
+
+function defaultLabel(){
+  for (var i=0;i<labels.length;i++){ var n=labels[i].name.toLowerCase(); if(n.indexOf('thuis')!==-1||n.indexOf('werk')!==-1) return labels[i].id; }
+  return labels.length ? labels[0].id : null;
+}
 
 function load(){
   Promise.all([
     fetch('/api/heating/labels').then(function(r){return r.json();}),
-    fetch('/api/heating/efficiency?days=90').then(function(r){return r.json();})
+    fetch('/api/heating/efficiency?days=90').then(function(r){return r.json();}),
+    fetch('/api/prices').then(function(r){return r.json();}).catch(function(){return {};})
   ]).then(function(res){
     labels = (res[0] && res[0].labels) || [];
     dayLabels = (res[0] && res[0].days) || {};
     days = (res[1] && res[1].days) || [];
-    renderLabels();
-    renderCompare();
-    renderWeeks();
+    gasPrice = res[2] && res[2].gas_eur_m3 != null ? Number(res[2].gas_eur_m3) : null;
+
+    var stored = null; try { stored = localStorage.getItem(SEL_KEY); } catch(e){}
+    selId = (stored && labelById(stored)) ? stored : defaultLabel();
+
+    renderAll();
   }).catch(function(){
-    document.getElementById('weeks').innerHTML = '<div class="empty" style="padding:1.5rem">Kon de gegevens niet laden.</div>';
+    document.getElementById('hero').innerHTML = '<div class="empty">Kon de gegevens niet laden.</div>';
+    document.getElementById('weeks').innerHTML = '';
   });
 }
 
-function renderLabels(){
+function renderAll(){ renderHero(); renderLabelbar(); renderWeeks(); renderCompare(); }
+
+// ── Rekenkern: normale efficiëntie en thuiswerk-meerkosten ──
+function baselineEff(){
+  var v = [];
+  days.forEach(function(r){ if(!labelsOf(r.day).length && r.m3_per_hdd!=null) v.push(Number(r.m3_per_hdd)); });
+  return v.length ? v.reduce(function(a,b){return a+b;},0)/v.length : null;
+}
+function avgGas(keep){
+  var v = []; days.forEach(function(r){ if(keep(r.day) && r.gas!=null) v.push(Number(r.gas)); });
+  return v.length ? { avg:v.reduce(function(a,b){return a+b;},0)/v.length, n:v.length } : { avg:null, n:0 };
+}
+// Per week: meerkosten van de gekozen label-dagen t.o.v. een gewone dag (zelfde weer)
+function extraByWeek(){
+  var base = baselineEff();
+  var byWeek = {}; var totalGas=0, totalCost=0, nDays=0;
+  if (selId == null) return { base:base, byWeek:byWeek, totalGas:0, totalCost:0, nDays:0, nWeeks:0 };
+  days.forEach(function(r){
+    if (labelsOf(r.day).indexOf(selId)===-1) return;
+    if (r.gas==null || r.hdd==null || base==null) return;
+    var expected = base * r.hdd;
+    var exGas = Number(r.gas) - expected;
+    var w = isoWeek(dateOf(r.day)); var key = w.year+'-'+('0'+w.week).slice(-2);
+    var b = byWeek[key] || (byWeek[key]={gas:0, cost:0, days:0});
+    b.gas += exGas; b.days += 1;
+    if (gasPrice!=null) b.cost += exGas*gasPrice;
+    totalGas += exGas; nDays += 1;
+    if (gasPrice!=null) totalCost += exGas*gasPrice;
+  });
+  var nWeeks = Object.keys(byWeek).length;
+  return { base:base, byWeek:byWeek, totalGas:totalGas, totalCost:totalCost, nDays:nDays, nWeeks:nWeeks };
+}
+
+function renderHero(){
+  var el = document.getElementById('hero');
+  if (!labels.length){
+    el.innerHTML = '<div class="hero-empty"><i class="fa-solid fa-tag"></i>'+
+      '<div><div class="hero-empty-t">Nog geen labels</div>'+
+      '<p>Maak hieronder een label als “thuiswerkdag” en plak het op dagen. Dan reken ik hier uit wat die dagen je extra kosten.</p></div></div>';
+    return;
+  }
+  var opts = labels.map(function(l){ return '<option value="'+l.id+'"'+(l.id===selId?' selected':'')+'>'+esc(l.name)+'</option>'; }).join('');
+  var sel = labelById(selId);
+  var ex = extraByWeek();
+  var selGas = avgGas(function(day){ return labelsOf(day).indexOf(selId)!==-1; });
+  var baseGas = avgGas(function(day){ return !labelsOf(day).length; });
+
+  var headline, sub, tone='';
+  if (!ex.nDays){
+    headline = 'Nog niet te berekenen';
+    sub = 'Plak “'+esc(sel?sel.name:'')+'” op een paar dagen met stookdata, dan verschijnt hier de meerkosten per week.';
+  } else {
+    var perWeek = ex.nWeeks ? ex.totalCost/ex.nWeeks : 0;
+    var perWeekGas = ex.nWeeks ? ex.totalGas/ex.nWeeks : 0;
+    tone = (ex.totalGas < 0) ? 'good' : 'warm';
+    if (gasPrice==null){
+      headline = (perWeekGas>=0?'+':'−')+nl(perWeekGas,2)+' m³ <span class="hero-unit">per week</span>';
+      sub = 'Stel een gasprijs in op het dashboard om dit in euro’s te zien.';
+    } else if (ex.totalGas < 0){
+      headline = eur(perWeek)+' <span class="hero-unit">per week bespaard</span>';
+      sub = 'Op deze dagen stookte je juist zuiniger dan op een gewone dag.';
+    } else {
+      headline = eur(perWeek)+' <span class="hero-unit">per week extra</span>';
+      sub = 'Wat de “'+esc(sel.name)+'”-dagen je meer kosten dan gewone dagen, bij hetzelfde weer.';
+    }
+  }
+
+  var detail = ex.nDays ? '<div class="hero-facts">'+
+      '<span><b>'+ex.nDays+'</b> dagen</span>'+
+      '<span><b>'+ex.nWeeks+'</b> weken</span>'+
+      '<span><b>'+(ex.totalGas>=0?'+':'−')+nl(ex.totalGas,1)+'</b> m³ totaal</span>'+
+      (gasPrice!=null?'<span><b>'+(ex.totalCost>=0?'+':'−')+eur(ex.totalCost)+'</b> totaal</span>':'')+
+    '</div>' : '';
+
+  // vergelijkingsbalken op ruwe m³/dag
+  var bars = '';
+  if (selGas.avg!=null && baseGas.avg!=null){
+    var mx = Math.max(selGas.avg, baseGas.avg) || 1;
+    bars = '<div class="bars">'+
+      '<div class="bar-row"><span class="bar-cap">gewone dag</span><span class="bar-track"><span class="bar-fill base" style="width:'+(100*baseGas.avg/mx)+'%"></span></span><span class="bar-num">'+nl(baseGas.avg,2)+' m³</span></div>'+
+      '<div class="bar-row"><span class="bar-cap">'+esc(sel.name)+'</span><span class="bar-track"><span class="bar-fill sel" style="width:'+(100*selGas.avg/mx)+'%"></span></span><span class="bar-num">'+nl(selGas.avg,2)+' m³</span></div>'+
+      '<div class="bars-cap">gemiddeld gasverbruik per dag</div></div>';
+  }
+
+  el.innerHTML =
+    '<div class="hero-head"><span class="hero-eyebrow">Thuiswerken</span>'+
+      '<label class="hero-pick"><span>analyseer</span><select id="hero-select" onchange="pickLabel(this.value)">'+opts+'</select></label></div>'+
+    '<div class="hero-figure '+tone+'">'+headline+'</div>'+
+    '<p class="hero-sub">'+sub+'</p>'+
+    detail + bars;
+}
+
+function pickLabel(id){ selId = id; try{ localStorage.setItem(SEL_KEY, id); }catch(e){} renderAll(); }
+
+function renderLabelbar(){
+  var bar = document.getElementById('labelbar');
+  bar.hidden = false;
   var el = document.getElementById('label-list');
-  if (!labels.length){ el.innerHTML = '<div class="empty">Nog geen labels. Maak er hieronder een aan.</div>'; return; }
+  if (!labels.length){ el.innerHTML = '<span class="labelbar-hint">Nog geen labels — maak er een aan:</span>'; return; }
   el.innerHTML = labels.map(function(l){
-    return '<span class="chip" style="--chip:'+l.color+'"><span class="dot"></span>'+esc(l.name)+
+    return '<span class="chip'+(l.id===selId?' is-sel':'')+'" style="--chip:'+l.color+'"><span class="dot"></span>'+esc(l.name)+
       '<button class="chip-x" onclick="deleteLabel(\''+l.id+'\')" aria-label="Verwijder label '+esc(l.name)+'"><i class="fa-solid fa-xmark"></i></button></span>';
   }).join('');
 }
-
 function createLabel(e){
   if (e) e.preventDefault();
   var input = document.getElementById('label-name');
-  var name = (input.value||'').trim();
-  if (!name) return false;
+  var name = (input.value||'').trim(); if(!name) return false;
   fetch('/api/heating/labels',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name})})
     .then(function(r){return r.json();}).then(function(d){ if(d&&d.ok){ input.value=''; load(); } }).catch(function(){});
   return false;
 }
 function deleteLabel(id){
   fetch('/api/heating/labels/'+encodeURIComponent(id),{method:'DELETE'})
-    .then(function(r){return r.json();}).then(function(){ load(); }).catch(function(){});
+    .then(function(r){return r.json();}).then(function(){ if(selId===id){ try{localStorage.removeItem(SEL_KEY);}catch(e){} } load(); }).catch(function(){});
 }
-
 function toggleDay(day,id){
-  var cur = (dayLabels[day]||[]).slice();
-  var i = cur.indexOf(id);
-  if (i===-1) cur.push(id); else cur.splice(i,1);
+  var cur = labelsOf(day).slice();
+  var i = cur.indexOf(id); if(i===-1) cur.push(id); else cur.splice(i,1);
   if (cur.length) dayLabels[day]=cur; else delete dayLabels[day];
-  renderCompare();
-  renderWeeks();
+  renderAll();
   fetch('/api/heating/labels/day',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({day:day,ids:cur})})
-    .then(function(r){return r.json();}).then(function(d){ if(d&&d.ok&&d.days){ dayLabels=d.days; renderCompare(); renderWeeks(); } }).catch(function(){});
-}
-
-function renderCompare(){
-  var el = document.getElementById('compare');
-  if (!labels.length){ el.innerHTML = '<div class="empty">Nog geen labels om te vergelijken.</div>'; return; }
-  function stats(keep){
-    var effV=[], gasV=[];
-    days.forEach(function(row){ if(!keep(row.day)) return;
-      if (row.m3_per_hdd!=null) effV.push(Number(row.m3_per_hdd));
-      if (row.gas!=null) gasV.push(Number(row.gas));
-    });
-    function avg(a){ return a.length ? a.reduce(function(x,y){return x+y;},0)/a.length : null; }
-    return { n:gasV.length, eff:avg(effV), gas:avg(gasV) };
-  }
-  var base = stats(function(day){ return !(dayLabels[day]&&dayLabels[day].length); });
-  var rows = labels.map(function(l){ return { label:l, s:stats(function(day){ return (dayLabels[day]||[]).indexOf(l.id)!==-1; }) }; })
-                   .filter(function(r){ return r.s.n>0; });
-  if (!rows.length){ el.innerHTML = '<div class="empty">Plak labels op dagen (hieronder) om de vergelijking te vullen.</div>'; return; }
-
-  function delta(v){
-    if (v==null||base.eff==null||!base.eff) return '';
-    var pct = Math.round((v/base.eff-1)*100);
-    if (pct===0) return '<span class="delta flat">gelijk</span>';
-    return '<span class="delta '+(pct>0?'up':'down')+'">'+(pct>0?'+':'')+pct+'%</span>';
-  }
-  var head = '<div class="cmp-row cmp-head"><span>Label</span><span>Dagen</span><span>Gas/dag</span><span>m³/graaddag</span></div>';
-  var body = rows.map(function(r){
-    return '<div class="cmp-row"><span class="cmp-name"><span class="dot" style="--chip:'+r.label.color+'"></span>'+esc(r.label.name)+
-      '</span><span>'+r.s.n+'</span><span>'+nl(r.s.gas,2)+' m³</span><span>'+nl(r.s.eff,3)+delta(r.s.eff)+'</span></div>';
-  }).join('');
-  var baseRow = base.n>0 ? '<div class="cmp-row cmp-base"><span class="cmp-name">Overige dagen</span><span>'+base.n+
-    '</span><span>'+nl(base.gas,2)+' m³</span><span>'+nl(base.eff,3)+'</span></div>' : '';
-  el.innerHTML = '<div class="cmp">'+head+body+baseRow+'</div>'+
-    '<p class="note cmp-note">m³/graaddag is weer-gecorrigeerd — lager is zuiniger. Het percentage vergelijkt met de overige (ongelabelde) dagen.</p>';
+    .then(function(r){return r.json();}).then(function(d){ if(d&&d.ok&&d.days){ dayLabels=d.days; renderAll(); } }).catch(function(){});
 }
 
 function renderWeeks(){
-  // oude grafieken opruimen voor we de HTML vervangen
-  weekCharts.forEach(function(c){ try{ c.destroy(); }catch(e){} });
-  weekCharts = [];
-
+  weekCharts.forEach(function(c){ try{ c.destroy(); }catch(e){} }); weekCharts = [];
   var el = document.getElementById('weeks');
-  if (!days.length){ el.innerHTML = '<div class="empty" style="padding:1.5rem">Nog geen stookdagen met data.</div>'; return; }
+  if (!days.length){ el.innerHTML = '<div class="empty pad">Nog geen stookdagen met data.</div>'; return; }
 
-  // dagen per ISO-week groeperen
   var groups = {};
-  days.forEach(function(row){
-    var w = isoWeek(dateOf(row.day));
-    var key = w.year+'-'+('0'+w.week).slice(-2);
-    (groups[key] || (groups[key]={week:w.week, year:w.year, rows:[]})).rows.push(row);
-  });
-  var keys = Object.keys(groups).sort().reverse(); // nieuwste week eerst
+  days.forEach(function(r){ var w=isoWeek(dateOf(r.day)); var key=w.year+'-'+('0'+w.week).slice(-2);
+    (groups[key] || (groups[key]={week:w.week,rows:[]})).rows.push(r); });
+  var keys = Object.keys(groups).sort().reverse();
+  var ex = extraByWeek();
 
   el.innerHTML = keys.map(function(key){
-    var g = groups[key];
-    g.rows.sort(function(a,b){ return a.day<b.day?-1:1; });
-    var mon = mondayOf(dateOf(g.rows[0].day));
-    var sun = new Date(mon); sun.setDate(sun.getDate()+6);
+    var g = groups[key]; g.rows.sort(function(a,b){ return a.day<b.day?-1:1; });
+    var mon = mondayOf(dateOf(g.rows[0].day)); var sun=new Date(mon); sun.setDate(sun.getDate()+6);
     var range = longDate(isoFromDate(mon))+' – '+longDate(isoFromDate(sun));
-    var total = g.rows.reduce(function(s,r){ return s + (r.gas!=null?Number(r.gas):0); }, 0);
+    var total = g.rows.reduce(function(s,r){ return s+(r.gas!=null?Number(r.gas):0); },0);
 
-    var rowsHtml = g.rows.map(function(r){
-      var ids = dayLabels[r.day]||[];
-      var vals = (r.gas!=null?nl(r.gas,2)+' m³':'geen gas')+(r.m3_per_hdd!=null?' · '+nl(r.m3_per_hdd,3)+' m³/graaddag':'');
-      var chips = labels.map(function(l){
+    var ew = ex.byWeek[key];
+    var sel = labelById(selId);
+    var exPill = '';
+    if (ew){
+      var pos = ew.gas >= 0;
+      var txt = sel ? esc(sel.name) : 'label';
+      var val = gasPrice!=null ? (pos?'+':'−')+eur(ew.cost) : (pos?'+':'−')+nl(ew.gas,1)+' m³';
+      exPill = '<span class="entry-extra '+(pos?'warm':'good')+'">'+txt+': '+ew.days+' dg · '+val+'</span>';
+    }
+
+    var rows = g.rows.map(function(r){
+      var ids = labelsOf(r.day);
+      var val = (r.gas!=null?nl(r.gas,2)+' m³':'geen gas')+(r.m3_per_hdd!=null?' · '+nl(r.m3_per_hdd,3)+' m³/graaddag':'');
+      var chips = labels.length ? labels.map(function(l){
         var on = ids.indexOf(l.id)!==-1;
         return '<button class="chip chip-toggle'+(on?' on':'')+'" style="--chip:'+l.color+'" aria-pressed="'+on+
           '" onclick="toggleDay(\''+r.day+'\',\''+l.id+'\')"><span class="dot"></span>'+esc(l.name)+'</button>';
-      }).join('');
-      if (!labels.length) chips = '<span class="note">Maak eerst een label aan.</span>';
+      }).join('') : '<span class="muted-note">Maak eerst een label aan.</span>';
       return '<div class="day"><div class="day-head"><span class="day-date">'+longDate(r.day)+
-        '</span><span class="day-val">'+vals+'</span></div><div class="day-chips">'+chips+'</div></div>';
+        '</span><span class="day-val">'+val+'</span></div><div class="day-chips">'+chips+'</div></div>';
     }).join('');
 
-    return '<section class="card week">'+
-      '<div class="week-head"><div><span class="week-title">Week '+g.week+'</span>'+
-        '<span class="week-range">'+range+'</span></div>'+
-        '<span class="week-total">'+nl(total,2)+' m³</span></div>'+
-      '<div class="chart-wrap"><canvas id="wk-'+key+'"></canvas></div>'+
-      '<div class="days">'+rowsHtml+'</div>'+
-    '</section>';
+    return '<article class="entry">'+
+      '<div class="entry-num"><span>wk</span>'+g.week+'</div>'+
+      '<div class="entry-body">'+
+        '<div class="entry-head"><div class="entry-range">'+range+'</div>'+
+          '<div class="entry-meta">'+exPill+'<span class="entry-total">'+nl(total,2)+' m³</span></div></div>'+
+        '<div class="chart-wrap"><canvas id="wk-'+key+'"></canvas></div>'+
+        '<div class="days">'+rows+'</div>'+
+      '</div>'+
+    '</article>';
   }).join('');
 
-  // grafieken tekenen (canvas moet in de DOM staan)
   keys.forEach(function(key){
-    var g = groups[key];
-    var canvas = document.getElementById('wk-'+key);
-    if (!canvas) return;
+    var g = groups[key]; var canvas = document.getElementById('wk-'+key); if(!canvas) return;
     var xl = g.rows.map(function(r){ return shortDate(r.day); });
     var gas = g.rows.map(function(r){ return r.gas!=null?Number(r.gas):null; });
     var out = g.rows.map(function(r){ return r.out_temp!=null?Number(r.out_temp):null; });
-    // staaf krijgt de kleur van het eerste label van die dag, anders oranje
-    var bg = g.rows.map(function(r){
-      var ids = dayLabels[r.day]||[]; var l = ids.length?labelById(ids[0]):null;
-      return l ? hexA(l.color,0.65) : 'rgba(249,115,22,0.5)';
-    });
-    var bd = g.rows.map(function(r){
-      var ids = dayLabels[r.day]||[]; var l = ids.length?labelById(ids[0]):null;
-      return l ? l.color : '#F97316';
-    });
+    var bg = g.rows.map(function(r){ var ids=labelsOf(r.day); var l=ids.length?labelById(ids[0]):null; return l?hexA(l.color,0.62):hexA('#F97316',0.42); });
+    var bd = g.rows.map(function(r){ var ids=labelsOf(r.day); var l=ids.length?labelById(ids[0]):null; return l?l.color:'#F97316'; });
     weekCharts.push(new Chart(canvas, {
       type:'bar',
       data:{ labels:xl, datasets:[
-        { label:'Gas (m³)', data:gas, backgroundColor:bg, borderColor:bd, borderWidth:1, borderRadius:3, yAxisID:'y', order:2 },
+        { label:'Gas (m³)', data:gas, backgroundColor:bg, borderColor:bd, borderWidth:1, borderRadius:4, yAxisID:'y', order:2 },
         { type:'line', label:'Buitentemp (°C)', data:out, borderColor:'#A78BFA', backgroundColor:'#A78BFA', borderWidth:2, borderDash:[4,3], pointRadius:2, tension:0.3, spanGaps:true, yAxisID:'y1', order:1 }
       ]},
-      options:{ responsive:true, maintainAspectRatio:false,
+      options:{ responsive:true, maintainAspectRatio:false, animation:false,
         plugins:{ legend:{ display:false },
           tooltip:{ callbacks:{ label:function(ctx){
             var v=ctx.parsed.y; if(v==null) return null;
             if (ctx.dataset.label.indexOf('Buiten')===0) return 'Buitentemp: '+nl(v,1)+' °C';
-            var row = g.rows[ctx.dataIndex];
-            var names = (dayLabels[row.day]||[]).map(function(id){ var l=labelById(id); return l?l.name:null; }).filter(Boolean);
+            var row=g.rows[ctx.dataIndex];
+            var names=labelsOf(row.day).map(function(id){ var l=labelById(id); return l?l.name:null; }).filter(Boolean);
             return 'Gas: '+nl(v,2)+' m³'+(names.length?' · '+names.join(', '):'');
           } } }
         },
@@ -249,11 +316,31 @@ function renderWeeks(){
   });
 }
 
-// hex (#RRGGBB) naar rgba met alpha
-function hexA(hex,a){
-  var h = hex.replace('#',''); if (h.length===3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
-  var n = parseInt(h,16);
-  return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';
+function renderCompare(){
+  var panel = document.getElementById('compare-panel');
+  var el = document.getElementById('compare');
+  if (!labels.length){ panel.hidden = true; return; }
+  panel.hidden = false;
+  function stats(keep){
+    var effV=[],gasV=[];
+    days.forEach(function(r){ if(!keep(r.day)) return; if(r.m3_per_hdd!=null) effV.push(Number(r.m3_per_hdd)); if(r.gas!=null) gasV.push(Number(r.gas)); });
+    function avg(a){ return a.length?a.reduce(function(x,y){return x+y;},0)/a.length:null; }
+    return { n:gasV.length, eff:avg(effV), gas:avg(gasV) };
+  }
+  var base = stats(function(day){ return !labelsOf(day).length; });
+  var rows = labels.map(function(l){ return { label:l, s:stats(function(day){ return labelsOf(day).indexOf(l.id)!==-1; }) }; })
+                   .filter(function(r){ return r.s.n>0; });
+  if (!rows.length){ el.innerHTML = '<div class="empty">Plak labels op dagen om de vergelijking te vullen.</div>'; return; }
+  function delta(v){ if(v==null||base.eff==null||!base.eff) return ''; var p=Math.round((v/base.eff-1)*100);
+    if(p===0) return '<span class="delta flat">gelijk</span>';
+    return '<span class="delta '+(p>0?'up':'down')+'">'+(p>0?'+':'')+p+'%</span>'; }
+  var head='<div class="cmp-row cmp-head"><span>Label</span><span>Dagen</span><span>Gas/dag</span><span>m³/graaddag</span></div>';
+  var body=rows.map(function(r){ return '<div class="cmp-row"><span class="cmp-name"><span class="dot" style="--chip:'+r.label.color+'"></span>'+esc(r.label.name)+
+    '</span><span>'+r.s.n+'</span><span>'+nl(r.s.gas,2)+' m³</span><span>'+nl(r.s.eff,3)+delta(r.s.eff)+'</span></div>'; }).join('');
+  var baseRow = base.n>0 ? '<div class="cmp-row cmp-base"><span class="cmp-name">Overige dagen</span><span>'+base.n+
+    '</span><span>'+nl(base.gas,2)+' m³</span><span>'+nl(base.eff,3)+'</span></div>' : '';
+  el.innerHTML = '<div class="cmp">'+head+body+baseRow+'</div>'+
+    '<p class="cmp-note">m³/graaddag is weer-gecorrigeerd — lager is zuiniger. Het percentage is t.o.v. de overige (ongelabelde) dagen.</p>';
 }
 
 load();
