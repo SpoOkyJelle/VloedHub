@@ -1331,24 +1331,21 @@ to {
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));
   gap:0.5rem}
-/* Thuis-pagina op telefoon: de sensorkaarten (vaatwasser, wasmachine, kamers, enz.) half zo breed. Een vast
-   2-koloms raster i.p.v. auto-fit, want elke sectie heeft een eigen grid en met auto-fit rekt een losse kaart
-   altijd tot de volle breedte. Alleen op smalle schermen; op desktop blijft het auto-fit-raster. */
-@media(max-width:719px) {
-  #screen-4 .esp-grid {
-    grid-template-columns:repeat(2,1fr)}
-  /* binnen een naast-elkaar-paar staat per kolom één kaart: die vult de hele kolom i.p.v. nog eens gehalveerd */
-  #screen-4 .thuis-pair .esp-grid {
-    grid-template-columns:1fr}
-}
-/* Vaatwasser en wasmachine (elk kopje + kaart) naast elkaar in plaats van onder elkaar met lege ruimte */
+/* Thuis-pagina: op telefoon staan de sensorkaarten over de volle breedte (leesbaar), elke sectie onder elkaar.
+   Pas op tablet en computer (≥720px) haken de secties in elkaar: twee naast elkaar, elk met eigen kopje. Het
+   gewone .esp-grid (auto-fit, minmax 14rem) regelt de kaarten binnen een sectie: op telefoon één per rij, op
+   een breder scherm meer. */
 .thuis-pair {
   display:grid;
-  grid-template-columns:1fr 1fr;
+  grid-template-columns:1fr;
   gap:0.5rem;
   align-items:start}
 .thuis-pair .section-title {
   margin-top:0}
+@media(min-width:720px) {
+  .thuis-pair {
+    grid-template-columns:1fr 1fr}
+}
 .esp-card {
   background:var(--surface);
   border:1px solid var(--border);
