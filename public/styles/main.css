@@ -2271,6 +2271,10 @@ body.kiosk #conn-banner {
   gap:0.4rem;
   flex:1 1 14rem;
   min-width:0}
+/* staat het formulier direct in de (verticale) setting-card i.p.v. naast een label in een setting-row, dan
+   mag de 14rem geen basis-hoogte worden — anders ontstaat er veel witruimte boven/onder de velden */
+.setting-card > .tapo-form {
+  flex:0 0 auto}
 .tapo-form .field {
   flex:1 1 9rem;
   width:auto;
