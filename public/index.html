@@ -319,6 +319,7 @@
   <button class='tab' role='tab' data-set='apparaten' onclick='showSettingsTab(this.dataset.set)'><i class='fa-solid fa-microchip'></i> Apparaten</button>
   <button class='tab' role='tab' data-set='koppelingen' data-admin onclick='showSettingsTab(this.dataset.set)'><i class='fa-solid fa-link'></i> Koppelingen</button>
   <button class='tab' role='tab' data-set='aanwezig' data-module='aanwezigheid' onclick='showSettingsTab(this.dataset.set)'><i class='fa-solid fa-house-user'></i> Wie is thuis</button>
+  <button class='tab' role='tab' data-set='stoken' data-module='tado' onclick='showSettingsTab(this.dataset.set)'><i class='fa-solid fa-fire-flame-simple'></i> Stoken</button>
   <button class='tab' role='tab' data-set='systeem' onclick='showSettingsTab(this.dataset.set)'><i class='fa-solid fa-server'></i> Systeem</button>
 </div>
 <div class='set-group active' data-set='algemeen'>
@@ -521,6 +522,29 @@
 <div class='set-section' data-module='aanwezigheid'>
 <div class='section-title'>Wie is thuis</div>
 <div class='setting-card'><div class='presence-list' id='presence-list'><div class='outage-sub'>Laden…</div></div></div>
+</div>
+</div>
+<div class='set-group' data-set='stoken' data-module='tado'>
+<div class='set-section'>
+<div class='section-title'>Labels</div>
+<div class='setting-card'>
+  <div class='setting-row setting-row-wrap'>
+    <div class='setting-text'><div class='setting-title'>Dagen labelen</div><div class='setting-desc'>Maak labels als "thuiswerkdag" of "vakantie" en plak ze op dagen. Zo kun je zien of je op bepaalde soorten dagen meer stookt dan normaal.</div></div>
+  </div>
+  <div id='heat-label-list' class='heat-label-list'><div class='empty-note'>Laden…</div></div>
+  <form class='heat-label-add' id='heat-label-add' onsubmit='return createHeatLabel(event)'>
+    <input class='field' id='heat-label-name' type='text' maxlength='30' placeholder='Nieuw label, bijv. thuiswerkdag' aria-label='Naam van het nieuwe label'>
+    <button class='btn btn-ghost' type='submit'><i class='fa-solid fa-plus'></i> Toevoegen</button>
+  </form>
+</div>
+</div>
+<div class='set-section'>
+<div class='section-title'>Vergelijking</div>
+<div class='setting-card'><div id='heat-label-compare'><div class='empty-note'>Laden…</div></div></div>
+</div>
+<div class='set-section'>
+<div class='section-title'>Dagen</div>
+<div class='setting-card'><div id='heat-label-days' class='heat-day-list'><div class='empty-note'>Laden…</div></div></div>
 </div>
 </div>
 <div class='set-group' data-set='systeem'>

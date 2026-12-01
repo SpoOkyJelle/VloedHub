@@ -2,6 +2,7 @@ var db = require("../db/setup");
 var time = require("../utils/time");
 var tado = require("../services/tado");
 var weather = require("../services/weather");
+var heatingLabels = require("../services/heatinglabels");
 
 // Stookefficiëntie op huisniveau. De ketel stuurt op de thermostaat in de woonkamer (de referentiekamer),
 // dus we zetten het gasverbruik af tegen de warmtevraag van die kamer, gecorrigeerd voor de buitentemperatuur.
@@ -75,6 +76,49 @@ module.exports = function(req, res) {
         );
       }
     );
+    return true;
+  }
+
+  // ── Labels voor de stookefficiëntie ──
+  // Alle labels + de dag→labels-koppeling ophalen
+  if (req.method === "GET" && req.url === "/api/heating/labels") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(heatingLabels.get()));
+    return true;
+  }
+
+  // Nieuw label aanmaken: { name } → het aangemaakte (of bestaande) label
+  if (req.method === "POST" && req.url === "/api/heating/labels") {
+    var lbody = "";
+    req.on("data", function (c) { lbody += c; });
+    req.on("end", function () {
+      var data; try { data = JSON.parse(lbody); } catch (e) { data = null; }
+      var label = data ? heatingLabels.addLabel(data.name) : null;
+      res.writeHead(label ? 200 : 400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(label ? { ok: true, label: label } : { ok: false, error: "Ongeldige of te lange naam" }));
+    });
+    return true;
+  }
+
+  // Label verwijderen (en van alle dagen afhalen): /api/heating/labels/<id>
+  var delMatch = req.method === "DELETE" && req.url.match(/^\/api\/heating\/labels\/([a-z0-9]+)$/i);
+  if (delMatch) {
+    var ok = heatingLabels.removeLabel(delMatch[1]);
+    res.writeHead(ok ? 200 : 404, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: ok }));
+    return true;
+  }
+
+  // Labels van één dag zetten: { day: "YYYY-MM-DD", ids: [labelId, ...] }
+  if (req.method === "POST" && req.url === "/api/heating/labels/day") {
+    var dbody = "";
+    req.on("data", function (c) { dbody += c; });
+    req.on("end", function () {
+      var data; try { data = JSON.parse(dbody); } catch (e) { data = null; }
+      var ok = data && heatingLabels.setDay(data.day, data.ids);
+      res.writeHead(ok ? 200 : 400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(ok ? { ok: true, days: heatingLabels.get().days } : { ok: false, error: "Ongeldige datum" }));
+    });
     return true;
   }
 
