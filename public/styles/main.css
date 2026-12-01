@@ -1661,6 +1661,12 @@ to {
   gap:0.4rem}
 .tado-frost-form .field {
   width:4.5rem}
+/* het "Huis"-keuzemenu niet de hele regel laten vullen, anders wordt de tekst ernaast op smalle schermen
+   tot één letter breed geperst (verticaal) */
+.tado-home-select {
+  width:auto;
+  max-width:55%;
+  flex:0 1 auto}
 .tado-pending {
   display:flex;
   flex-direction:column;

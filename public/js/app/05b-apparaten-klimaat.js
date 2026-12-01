@@ -136,7 +136,7 @@ function buildTadoExtra(d) {
   var html = '';
   if (d.homes && d.homes.length > 1) {
     html += '<div class="setting-row"><div class="setting-text"><div class="setting-title">Huis</div><div class="setting-desc">Je account heeft meerdere huizen</div></div>' +
-      '<select class="field" aria-label="Huis" onchange="setTadoHome(this)">' +
+      '<select class="field tado-home-select" aria-label="Huis" onchange="setTadoHome(this)">' +
       d.homes.map(function(h) { return '<option value="' + escHtml(String(h.id)) + '"' + (h.id === d.homeId ? ' selected' : '') + '>' + escHtml(h.name) + '</option>'; }).join('') +
       '</select></div>';
   }
