@@ -737,18 +737,7 @@ to {
 .char-card {
   display:flex;
   flex-direction:column;
-  gap:0.45rem;
-  border-color:#1c2636;
-  background:
-    radial-gradient(1px 1px at 18% 22%,rgba(255,255,255,0.8),transparent),
-    radial-gradient(1px 1px at 68% 16%,rgba(255,255,255,0.55),transparent),
-    radial-gradient(1.5px 1.5px at 41% 58%,rgba(255,255,255,0.7),transparent),
-    radial-gradient(1px 1px at 83% 70%,rgba(255,255,255,0.5),transparent),
-    radial-gradient(1px 1px at 28% 86%,rgba(255,255,255,0.6),transparent),
-    radial-gradient(1px 1px at 92% 40%,rgba(255,255,255,0.5),transparent),
-    radial-gradient(130% 100% at 50% -10%,#141b28,#05070c 80%)}
-.char-card .chart-title {
-  color:#e8ebf2}
+  gap:0.45rem}
 .char-grid {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,92px));
