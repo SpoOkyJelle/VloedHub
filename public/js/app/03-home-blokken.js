@@ -260,9 +260,8 @@ function refreshCharacterSelect() {
         : '<i class="fa-solid fa-user char-img-none"></i>';
       var remove = p.photo ? '<span class="char-remove" title="Foto weghalen" role="button" tabindex="0" aria-label="Foto van ' + escHtml(p.name) + ' weghalen" onclick="event.stopPropagation();removeCharacterPhoto(' + i + ')"><i class="fa-solid fa-xmark"></i></span>' : '';
       return '<button class="char-tile ' + (p.home ? 'unlocked' : 'locked') + '" onclick="pickCharacterPhoto(' + i + ')" aria-label="' + escHtml(p.name) + (p.home ? ' is thuis' : ' is weg') + ', tik om een foto te kiezen">' +
-        '<span class="char-portrait">' + portrait + '<span class="char-lock"><i class="fa-solid fa-lock"></i></span></span>' +
-        '<span class="char-name">' + escHtml(p.name) + '</span>' +
-        '<span class="char-badge">' + (p.home ? 'Thuis' : 'Weg') + '</span>' + remove +
+        '<span class="char-portrait">' + portrait + '</span>' +
+        '<span class="char-name">' + escHtml(p.name) + '</span>' + remove +
         '</button>';
     }).join('');
   }).catch(function(){});
