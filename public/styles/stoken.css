@@ -1,0 +1,174 @@
+/* Losse stookefficiëntie-pagina (/stoken) — gasverbruik per week + labels per dag */
+* { box-sizing:border-box }
+html { -webkit-text-size-adjust:100% }
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Poppins', system-ui, -apple-system, sans-serif;
+  font-size:var(--fs-sm);
+  line-height:1.5;
+  padding:0 1rem 3rem;
+  padding-left:max(1rem, env(safe-area-inset-left));
+  padding-right:max(1rem, env(safe-area-inset-right))}
+
+.header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:1rem;
+  max-width:60rem;
+  margin:0 auto;
+  padding:1.1rem 0 0.9rem}
+.header h1 {
+  margin:0;
+  font-size:var(--fs-lg);
+  font-weight:700;
+  display:flex;
+  align-items:center;
+  gap:0.55rem}
+.header h1 i { color:var(--accent-l) }
+.note { color:var(--dim); font-size:var(--fs-xs) }
+.back {
+  flex-shrink:0;
+  display:inline-flex;
+  align-items:center;
+  gap:0.45rem;
+  padding:0.45rem 0.85rem;
+  border-radius:var(--r-pill);
+  border:1px solid var(--border-strong);
+  background:var(--surface);
+  color:var(--muted);
+  text-decoration:none;
+  font-size:var(--fs-xs);
+  font-weight:600}
+.back:hover { color:var(--text); border-color:var(--accent-l) }
+
+.wrap { max-width:60rem; margin:0 auto; display:flex; flex-direction:column; gap:1rem }
+
+.card {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--r-lg);
+  padding:1rem 1.1rem}
+.card-title { font-size:var(--fs-sm); font-weight:700; margin-bottom:0.5rem }
+.card p.note { margin:0 0 0.7rem }
+.empty { color:var(--dim); font-size:var(--fs-xs); padding:0.4rem 0 }
+
+/* Labels + chips */
+.chip-row { display:flex; flex-wrap:wrap; gap:0.4rem }
+.chip {
+  --chip:var(--accent-l);
+  display:inline-flex;
+  align-items:center;
+  gap:0.4rem;
+  padding:0.3rem 0.6rem;
+  border-radius:var(--r-pill);
+  background:rgba(var(--overlay-rgb),0.06);
+  border:1px solid var(--border);
+  color:var(--text);
+  font-size:var(--fs-xs);
+  font-weight:600;
+  font-family:inherit}
+.dot { width:0.6rem; height:0.6rem; border-radius:50%; background:var(--chip); flex-shrink:0 }
+.chip-x {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:1.15rem;
+  height:1.15rem;
+  margin:-0.1rem -0.25rem -0.1rem 0.05rem;
+  padding:0;
+  border:none;
+  border-radius:50%;
+  background:transparent;
+  color:var(--dim);
+  cursor:pointer;
+  font-size:var(--fs-2xs)}
+.chip-x:hover { background:rgba(var(--overlay-rgb),0.12); color:var(--text) }
+.chip-toggle {
+  cursor:pointer;
+  background:transparent;
+  border:1px solid var(--border-strong);
+  color:var(--muted);
+  transition:background 0.15s,border-color 0.15s,color 0.15s}
+.chip-toggle .dot { opacity:0.4 }
+.chip-toggle.on {
+  background:color-mix(in srgb,var(--chip) 18%,transparent);
+  border-color:color-mix(in srgb,var(--chip) 55%,transparent);
+  color:var(--text)}
+.chip-toggle.on .dot { opacity:1 }
+
+.add-row { display:flex; gap:0.5rem; margin-top:0.65rem; flex-wrap:wrap }
+.add-row input {
+  flex:1 1 14rem;
+  min-width:0;
+  background:var(--surface2);
+  border:1px solid var(--border-strong);
+  border-radius:var(--r-md);
+  color:var(--text);
+  font-family:inherit;
+  font-size:var(--fs-sm);
+  padding:0.5rem 0.7rem}
+.add-row input:focus { outline:none; border-color:var(--accent-l) }
+.btn {
+  display:inline-flex;
+  align-items:center;
+  gap:0.45rem;
+  padding:0.5rem 0.9rem;
+  border-radius:var(--r-md);
+  border:1px solid var(--border-strong);
+  background:var(--surface2);
+  color:var(--text);
+  font-family:inherit;
+  font-size:var(--fs-xs);
+  font-weight:600;
+  cursor:pointer}
+.btn:hover { border-color:var(--accent-l) }
+
+/* Vergelijkingstabel */
+.cmp { display:flex; flex-direction:column }
+.cmp-row {
+  display:grid;
+  grid-template-columns:1.5fr 0.6fr 1fr 1.1fr;
+  gap:0.4rem;
+  align-items:center;
+  padding:0.45rem 0;
+  font-size:var(--fs-xs);
+  border-bottom:1px solid rgba(var(--overlay-rgb),0.05)}
+.cmp-row:last-child { border-bottom:none }
+.cmp-row > span:not(.cmp-name) { text-align:right; font-variant-numeric:tabular-nums; color:var(--muted) }
+.cmp-head { color:var(--dim); font-size:var(--fs-2xs); font-weight:600 }
+.cmp-head > span { color:var(--dim) }
+.cmp-head > span:first-child { text-align:left }
+.cmp-name { display:flex; align-items:center; gap:0.45rem; min-width:0; color:var(--text); font-weight:600 }
+.cmp-base .cmp-name { color:var(--muted); font-weight:500 }
+.cmp-note { margin:0.6rem 0 0 }
+.delta { font-size:var(--fs-2xs); font-weight:700; margin-left:0.3rem }
+.delta.up { color:#FB7185 }
+.delta.down { color:#34D399 }
+.delta.flat { color:var(--dim) }
+
+/* Week-kaart */
+.week-head {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:0.75rem;
+  margin-bottom:0.65rem}
+.week-title { font-size:var(--fs-md); font-weight:700 }
+.week-range { color:var(--dim); font-size:var(--fs-xs); margin-left:0.55rem }
+.week-total { color:var(--accent-l); font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap }
+.chart-wrap { position:relative; height:190px; margin-bottom:0.65rem }
+
+.days { display:flex; flex-direction:column; gap:0.55rem }
+.day { border-top:1px solid rgba(var(--overlay-rgb),0.06); padding-top:0.55rem }
+.day-head { display:flex; justify-content:space-between; align-items:baseline; gap:0.5rem; margin-bottom:0.4rem }
+.day-date { font-size:var(--fs-sm); font-weight:600 }
+.day-val { font-size:var(--fs-2xs); color:var(--dim); font-variant-numeric:tabular-nums; text-align:right }
+.day-chips { display:flex; flex-wrap:wrap; gap:0.35rem }
+
+@media(max-width:520px){
+  .week-range { display:block; margin-left:0 }
+  .cmp-row { grid-template-columns:1.4fr 0.5fr 0.9fr 1fr }
+}

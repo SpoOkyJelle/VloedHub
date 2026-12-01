@@ -1,8 +1,12 @@
+var fs = require("fs");
+var path = require("path");
 var db = require("../db/setup");
 var time = require("../utils/time");
 var tado = require("../services/tado");
 var weather = require("../services/weather");
 var heatingLabels = require("../services/heatinglabels");
+
+var STOKEN_HTML = fs.readFileSync(path.join(__dirname, "../public/stoken.html"), "utf8");
 
 // Stookefficiëntie op huisniveau. De ketel stuurt op de thermostaat in de woonkamer (de referentiekamer),
 // dus we zetten het gasverbruik af tegen de warmtevraag van die kamer, gecorrigeerd voor de buitentemperatuur.
@@ -21,6 +25,13 @@ var heatingLabels = require("../services/heatinglabels");
 // verdeelde metingen (elke ~15 s tijdens stoken, ~30 min als het stil is), dus licht gewogen naar stookperiodes.
 
 module.exports = function(req, res) {
+  // De losse stookefficiëntie-pagina (per week, met labels per dag) — admin, naast /flows en /debug
+  if (req.method === "GET" && req.url === "/stoken") {
+    res.writeHead(200, { "Content-Type": "text/html" });
+    res.end(STOKEN_HTML);
+    return true;
+  }
+
   if (req.method === "GET" && req.url.indexOf("/api/heating/efficiency") === 0) {
     var days = 30;
     var qs = req.url.indexOf("?days=");
