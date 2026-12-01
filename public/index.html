@@ -281,18 +281,30 @@
 <div data-module='lights' class='lamp-grid' id='lamp-grid'></div>
 <div data-module='fridge' class='section-title'>Koelkast</div>
 <div data-module='fridge' class='card fridge-card fridge-slot'></div>
-<div data-module='esphome' class='section-title'>ESPHome Sensoren</div>
-<div data-module='esphome' class='esp-grid' id='esphome-grid'></div>
-<div data-module='temperature' class='section-title'>Temperatuur</div>
-<div data-module='temperature' class='esp-grid' id='temp-grid'></div>
-<div data-module='tapo' id='tapo-section'></div>
+<div class='thuis-pair'>
+<div data-module='esphome' class='thuis-pair-col'>
+<div class='section-title'>ESPHome Sensoren</div>
+<div class='esp-grid' id='esphome-grid'></div>
+</div>
+<div data-module='temperature' class='thuis-pair-col'>
+<div class='section-title'>Temperatuur</div>
+<div class='esp-grid' id='temp-grid'></div>
+</div>
+<div data-module='tapo' class='thuis-pair-col' id='tapo-section'></div>
+</div>
 <div data-module='tado' class='section-title'>Verwarming</div>
 <div data-module='tado' id='tado-meta' class='tado-meta'></div>
 <div data-module='tado' id='tado-zones' class='esp-grid'></div>
-<div data-module='vaatwasser' class='section-title'>Vaatwasser</div>
-<div data-module='vaatwasser' class='esp-grid' id='dish-grid'></div>
-<div data-module='wasmachine' class='section-title'>Wasmachine</div>
-<div data-module='wasmachine' class='esp-grid' id='wash-grid'></div>
+<div class='thuis-pair'>
+<div data-module='vaatwasser' class='thuis-pair-col'>
+<div class='section-title'>Vaatwasser</div>
+<div class='esp-grid' id='dish-grid'></div>
+</div>
+<div data-module='wasmachine' class='thuis-pair-col'>
+<div class='section-title'>Wasmachine</div>
+<div class='esp-grid' id='wash-grid'></div>
+</div>
+</div>
 </div>
 <!-- SCREEN 5: INSTELLINGEN -->
 <div class='screen' id='screen-5'>

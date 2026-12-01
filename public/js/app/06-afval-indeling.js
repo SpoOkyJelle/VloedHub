@@ -329,7 +329,10 @@ function refreshSettingsNames() {
     if (!el || el.querySelector('.rename-input')) return;
     el.innerHTML = '<div class="setting-card">' + Object.keys(deviceDefaults).map(function(key) {
       var kEnc = encodeURIComponent(key), ip = ipMap[key];
-      return row(deviceIcons[key], 'sn-' + kEnc, names[key] || deviceDefaults[key], ip ? '<span class="mono">' + escHtml(ip) + '</span>' : '', 'settingsDeviceRename(\'' + kEnc + '\')');
+      // altijd tonen welk apparaat het van huis uit is (+ het IP-adres als het bereikbaar is), zodat je ook na
+      // het hernoemen ziet wat het is
+      var sub = 'Standaard: ' + escHtml(deviceDefaults[key]) + (ip ? ' · <span class="mono">' + escHtml(ip) + '</span>' : '');
+      return row(deviceIcons[key], 'sn-' + kEnc, names[key] || deviceDefaults[key], sub, 'settingsDeviceRename(\'' + kEnc + '\')');
     }).join('') + '</div>';
   }).catch(function(){});
   fetch('/api/esphome/latest').then(function(r){return r.json();}).then(function(rows){
