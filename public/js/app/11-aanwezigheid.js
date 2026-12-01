@@ -8,7 +8,7 @@ function presenceAgo(ms) {
 }
 function showPresence(d, error) {
   var list = document.getElementById('presence-list'), status = document.getElementById('presence-me-status');
-  if (!list || !status) return;
+  if (!list) return;
   list.innerHTML = d.people.length ? d.people.map(function(p) {
     var isTado = p.source === 'tado';
     var badge = isTado ? '<span class="presence-type">tado°</span>' : (p.type ? '<span class="presence-type">' + p.type + '</span>' : '');
@@ -26,16 +26,21 @@ function showPresence(d, error) {
     return '<div class="presence-row' + (stale ? '' : ' home') + '"><i class="fa-solid fa-microchip"></i><div><div class="outage-text">' + escHtml(x.role) + '</div>' +
       '<div class="outage-sub presence-addr">' + x.ip + ' · ' + presenceAgo(x.at).replace('gezien', 'ontvangen') + '</div></div></div>';
   }).join('') : '<div class="outage-sub">Nog niets ontvangen sinds de server is gestart.</div>';
-  var me = d.people.filter(function(p) { return p.id === d.me.id; })[0];
-  var blocked = !error && (!d.me.local || !d.me.phone);
-  status.style.color = error ? 'var(--red)' : blocked ? 'var(--text)' : '';
-  status.textContent = error || (me ? 'Dit apparaat is aangemeld als ' + me.name + '. Met een andere naam opslaan past de naam aan.' :
-    d.me.local && !d.me.phone ? 'Dit apparaat is geen telefoon — open VloedHub op je telefoon (verbonden met de wifi thuis) om hem aan te melden.' :
-    d.me.local ? 'Dit apparaat is nog niet aangemeld. Het telt als weg na ' + d.away_after_min + ' minuten niet gevonden te zijn op de wifi.' :
-    'Aanmelden kan alleen thuis op de wifi. Open VloedHub op je telefoon via: ' + (d.local_url || 'het lokale adres'));
-  var name = document.getElementById('presence-name');
-  if (me && !name.value) name.value = me.name;
-  document.getElementById('presence-claim').disabled = !d.me.local || !d.me.phone;
+  // De aanmeld-elementen zijn uit Instellingen gehaald (presence komt nu via tado°-geofencing); alleen bijwerken
+  // als ze er nog zijn, zodat de lijst hierboven blijft werken.
+  if (status) {
+    var me = d.people.filter(function(p) { return p.id === d.me.id; })[0];
+    var blocked = !error && (!d.me.local || !d.me.phone);
+    status.style.color = error ? 'var(--red)' : blocked ? 'var(--text)' : '';
+    status.textContent = error || (me ? 'Dit apparaat is aangemeld als ' + me.name + '. Met een andere naam opslaan past de naam aan.' :
+      d.me.local && !d.me.phone ? 'Dit apparaat is geen telefoon — open VloedHub op je telefoon (verbonden met de wifi thuis) om hem aan te melden.' :
+      d.me.local ? 'Dit apparaat is nog niet aangemeld. Het telt als weg na ' + d.away_after_min + ' minuten niet gevonden te zijn op de wifi.' :
+      'Aanmelden kan alleen thuis op de wifi. Open VloedHub op je telefoon via: ' + (d.local_url || 'het lokale adres'));
+    var name = document.getElementById('presence-name');
+    if (name && me && !name.value) name.value = me.name;
+    var claim = document.getElementById('presence-claim');
+    if (claim) claim.disabled = !d.me.local || !d.me.phone;
+  }
 }
 function loadPresence() {
   if (!moduleOn('aanwezigheid')) return;
