@@ -33,10 +33,12 @@ var MIN_POLL_MIN = 10, MAX_POLL_MIN = 360;
 // 15 s tijdens het stoken is ~240 verzoeken/uur, en buiten het stoken kost het niets extra.
 var DEFAULT_HEATING_SEC = 15;
 var MIN_HEATING_SEC = 5, MAX_HEATING_SEC = 600;
-// presence (wie-thuis-is) heeft een eigen, snellere pollcyclus dan de kamers: zo verschijnt "thuis" sneller
+// presence (wie-thuis-is) heeft een eigen, snellere pollcyclus dan de kamers: zo verschijnt "thuis" snel
 // zonder de kamers vaker (en dus duurder) op te halen. In seconden, want dit mag veel sneller dan de kamers.
-// Niet ingesteld = volgt de kamersnelheid, zodat een bestaande koppeling niet ongevraagd extra verbruikt.
-var MIN_PRESENCE_SEC = 10, MAX_PRESENCE_SEC = 3600;
+// Standaard elke 5 s, zodat de character-select en thuiskomst-flows vlot omschakelen. Let op de dag-limiet:
+// 5 s ≈ 17.000 verzoeken/dag — dat kan alleen met Auto-Assist (20.000/dag), niet op het gratis plan (100/dag).
+var DEFAULT_PRESENCE_SEC = 5;
+var MIN_PRESENCE_SEC = 5, MAX_PRESENCE_SEC = 3600;
 var RETRY_MS = 5 * 60 * 1000;
 var RATE_RETRY_MS = 60 * 60 * 1000; // na een limiet-antwoord (429) pas over een uur opnieuw proberen
 var DEFAULT_FROST = 5;             // °C: onder deze kamertemperatuur komt er een vorstwaarschuwing
@@ -77,8 +79,7 @@ function pollMs() {
 function effectivePresenceSec(cfg) {
   var s = cfg.presenceSeconds;
   if (s >= MIN_PRESENCE_SEC && s <= MAX_PRESENCE_SEC) return s;
-  var m = (cfg.pollMinutes >= MIN_POLL_MIN && cfg.pollMinutes <= MAX_POLL_MIN) ? cfg.pollMinutes : DEFAULT_POLL_MIN;
-  return m * 60;
+  return DEFAULT_PRESENCE_SEC;
 }
 
 function presenceMs() { return effectivePresenceSec(load()) * 1000; }
