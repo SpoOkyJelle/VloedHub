@@ -9,6 +9,7 @@ data/homeconnect.json
 data/homeconnect-keys.json
 data/tado.json
 data/tapo.json
+data/brouwen.json
 data/notified.json
 data/presence.json
 data/users.json

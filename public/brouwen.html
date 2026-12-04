@@ -1,0 +1,321 @@
+<!DOCTYPE html><html lang='nl'><head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>
+<meta name='apple-mobile-web-app-capable' content='yes'>
+<meta name='apple-mobile-web-app-status-bar-style' content='black-translucent'>
+<title>VloedHub — Brouwen</title>
+<link rel='icon' href='/icons/icon-192.png' type='image/png'>
+<link rel='apple-touch-icon' href='/icons/icon-180.png'>
+<script src='/js/theme.js'></script>
+<link rel='stylesheet' href='/styles/tokens.css'>
+<link rel='stylesheet' href='/vendor/fontawesome/css/all.min.css'>
+<link rel='stylesheet' href='/styles/brouwen.css'>
+<script src='/vendor/chartjs/chart.umd.min.js'></script>
+</head><body>
+
+<header class='top'>
+  <div>
+    <h1><i class='fa-solid fa-wine-bottle'></i> Brouwen</h1>
+    <p class='top-sub'>Gistingstemperatuur op peil houden met de warmtemat.</p>
+  </div>
+  <a class='back' href='/'><i class='fa-solid fa-arrow-left'></i> Dashboard</a>
+</header>
+
+<main class='wrap'>
+
+  <section class='hero' id='hero'><div class='empty'>Laden…</div></section>
+
+  <section class='panel'>
+    <div class='panel-head'>
+      <h2 class='panel-title'>Temperatuurverloop</h2>
+      <div class='seg' id='range-seg'>
+        <button class='seg-btn is-on' data-h='24'>24 u</button>
+        <button class='seg-btn' data-h='48'>2 dg</button>
+        <button class='seg-btn' data-h='168'>week</button>
+      </div>
+    </div>
+    <div class='chart-wrap'><canvas id='chart'></canvas></div>
+    <p class='chart-note'>De lijn is de gistingstemperatuur; de groene band is het streefbereik. Oranje stukjes onderaan: de mat stond toen aan.</p>
+  </section>
+
+  <section class='panel'>
+    <h2 class='panel-title'>Instellingen</h2>
+    <form id='settings' onsubmit='return saveSettings(event)'>
+
+      <div class='row row-switch'>
+        <div class='row-text'>
+          <div class='row-title'>Regeling aan</div>
+          <div class='row-desc'>Schakel de warmtemat automatisch op basis van de temperatuur.</div>
+        </div>
+        <label class='switch'><input type='checkbox' id='f-enabled'><span class='slider'></span></label>
+      </div>
+
+      <div class='field'>
+        <label for='f-plug'>IP-adres van de P115 (warmtemat)</label>
+        <input id='f-plug' type='text' inputmode='decimal' placeholder='bijv. 192.168.178.30'>
+        <p class='hint'>Het lokale IP van de Tapo-stekker. Geef hem in de router een vast adres, dan blijft dit kloppen.</p>
+      </div>
+
+      <div class='field'>
+        <label for='f-sensor'>Temperatuursensor (T310)</label>
+        <select id='f-sensor'></select>
+        <p class='hint'>De T310 die bij het gistvat hangt. Leg hem tegen de emmer onder een doek, niet los in de kamer.</p>
+      </div>
+
+      <div class='grid2'>
+        <div class='field'>
+          <label for='f-target'>Streeftemperatuur (°C)</label>
+          <input id='f-target' type='number' step='0.1' min='10' max='30'>
+        </div>
+        <div class='field'>
+          <label for='f-hyst'>Speling ± (°C)</label>
+          <input id='f-hyst' type='number' step='0.1' min='0.2' max='3'>
+        </div>
+      </div>
+      <p class='hint' id='band-explain'></p>
+
+      <div class='grid2'>
+        <div class='field'>
+          <label for='f-bandlow'>Gistband onder (°C)</label>
+          <input id='f-bandlow' type='number' step='0.5' min='5' max='35'>
+        </div>
+        <div class='field'>
+          <label for='f-bandhigh'>Gistband boven (°C)</label>
+          <input id='f-bandhigh' type='number' step='0.5' min='10' max='40'>
+        </div>
+      </div>
+      <p class='hint'>Voor Mangrove Jack's M05 is 18–23 °C een goed bereik. Boven de bovengrens gaat de mat sowieso uit.</p>
+
+      <div class='subhead'>Recept</div>
+      <div class='grid2'>
+        <div class='field'>
+          <label for='f-name'>Naam</label>
+          <input id='f-name' type='text' maxlength='60' placeholder='Mede'>
+        </div>
+        <div class='field'>
+          <label for='f-started'>Startdatum gisting</label>
+          <input id='f-started' type='date'>
+        </div>
+      </div>
+      <div class='field'>
+        <label for='f-yeast'>Gist</label>
+        <input id='f-yeast' type='text' maxlength='80' placeholder="Mangrove Jack's M05">
+      </div>
+
+      <div class='form-foot'>
+        <span class='save-msg' id='save-msg'></span>
+        <button class='btn' type='submit'><i class='fa-solid fa-floppy-disk'></i> Opslaan</button>
+      </div>
+    </form>
+  </section>
+
+</main>
+
+<script>
+var ROOT = getComputedStyle(document.documentElement);
+function cssv(name, fb){ var v = ROOT.getPropertyValue(name).trim(); return v || fb; }
+var CHART_TICK = cssv('--dim', '#7C8AA8');
+var CHART_TEXT = cssv('--muted', '#94A3B8');
+var CHART_GRID = cssv('--chart-grid', 'rgba(255,255,255,0.05)');
+if (window.Chart) { Chart.defaults.font.family = "'Poppins', system-ui, sans-serif"; Chart.defaults.font.size = 11; Chart.defaults.color = CHART_TEXT; Chart.defaults.locale = 'nl-NL'; }
+
+var status = null;
+var chart = null;
+var rangeHours = 24;
+var editing = false;         // niet overschrijven terwijl de gebruiker typt
+var pollTimer = null;
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function nl1(v){ if(v==null||isNaN(v)) return '—'; return Number(v).toFixed(1).replace('.',','); }
+function hexA(hex,a){ var h=hex.replace('#',''); if(h.length===3) h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2]; var n=parseInt(h,16); return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')'; }
+function timeLabel(iso){ return (iso||'').slice(11,16); }
+
+// ── Hero ──────────────────────────────────────────────────────────────────
+function daysBrewing(startedAt){
+  if(!startedAt) return null;
+  var d = new Date(startedAt+'T00:00:00');
+  if(isNaN(d)) return null;
+  return Math.max(0, Math.floor((Date.now()-d.getTime())/86400000));
+}
+
+function heroState(s){
+  if(!s.linked) return { key:'unlinked', badge:'Tapo niet gekoppeld', tone:'warn', msg:'Koppel eerst Tapo bij Instellingen → Tapo, dan kan de regeling de stekker en sensor gebruiken.' };
+  if(!s.enabled) return { key:'off', badge:'Regeling uit', tone:'dim', msg:'De regeling staat uit. Zet hem hieronder aan om de mat automatisch te schakelen.' };
+  if(!s.sensorOk) return { key:'nosensor', badge:'Geen meting', tone:'warn', msg:'Geen verse temperatuur van de sensor — de mat blijft uit tot er weer een meting is. Staat de T310 online en is de hub gekoppeld?' };
+  if(s.temp >= s.bandHigh) return { key:'hot', badge:'Te warm', tone:'bad', msg:'Boven de gistband. De mat staat uit; zet het vat zo nodig koeler.' };
+  if(s.temp < s.bandLow) return { key:'cold', badge:'Te koud', tone:'warn', msg:'Onder de gistband. De mat stookt bij.' };
+  if(s.matOn) return { key:'heating', badge:'Aan het opwarmen', tone:'warm', msg:'De mat stookt richting het streefpunt.' };
+  return { key:'ok', badge:'Op temperatuur', tone:'good', msg:'De gisting zit lekker in het streefbereik.' };
+}
+
+function renderHero(){
+  var s = status;
+  var el = document.getElementById('hero');
+  var st = heroState(s);
+
+  // positie van de huidige temp op de band (geklemd), voor de meter
+  var lo = s.bandLow, hi = s.bandHigh, span = (hi-lo)||1;
+  var pct = s.temp!=null ? Math.max(0, Math.min(100, (s.temp-lo)/span*100)) : null;
+  var onLo = Math.max(0, Math.min(100, (s.onBelow-lo)/span*100));
+  var offHi = Math.max(0, Math.min(100, (s.offAbove-lo)/span*100));
+
+  var days = daysBrewing(s.recipe && s.recipe.startedAt);
+  var facts = '<div class="hero-facts">'+
+    '<span class="fact '+(s.matOn?'on':'')+'"><i class="fa-solid fa-fire"></i> Mat '+(s.matOn?'aan':'uit')+(s.watts!=null?' · '+nl1(s.watts)+' W':'')+'</span>'+
+    '<span class="fact"><i class="fa-solid fa-bullseye"></i> Streef '+nl1(s.target)+' °C (±'+nl1(s.hyst)+')</span>'+
+    (s.sensorRoom?'<span class="fact"><i class="fa-solid fa-location-dot"></i> '+esc(s.sensorRoom)+'</span>':'')+
+    (days!=null?'<span class="fact"><i class="fa-solid fa-calendar-day"></i> Dag '+days+'</span>':'')+
+    '</div>';
+
+  var meter = '<div class="meter">'+
+      '<div class="meter-track">'+
+        '<div class="meter-good" style="left:'+onLo+'%;right:'+(100-offHi)+'%"></div>'+
+        (pct!=null?'<div class="meter-cursor" style="left:'+pct+'%"></div>':'')+
+      '</div>'+
+      '<div class="meter-ends"><span>'+nl1(lo)+'°</span><span>'+nl1(hi)+'°</span></div>'+
+    '</div>';
+
+  el.className = 'hero tone-'+st.tone;
+  el.innerHTML =
+    '<div class="hero-head">'+
+      '<span class="hero-eyebrow">'+esc((s.recipe && s.recipe.name) || 'Gisting')+(s.recipe && s.recipe.yeast?' · '+esc(s.recipe.yeast):'')+'</span>'+
+      '<span class="badge badge-'+st.tone+'">'+st.badge+'</span>'+
+    '</div>'+
+    '<div class="hero-temp">'+(s.temp!=null?nl1(s.temp)+'<span class="deg">°C</span>':'<span class="no">—</span>')+'</div>'+
+    meter+
+    '<p class="hero-msg">'+st.msg+'</p>'+
+    facts;
+}
+
+// ── Grafiek ─────────────────────────────────────────────────────────────────
+function loadHistory(){
+  fetch('/api/brouwen/history?hours='+rangeHours).then(function(r){return r.json();}).then(renderChart).catch(function(){});
+}
+
+function renderChart(rows){
+  var canvas = document.getElementById('chart');
+  var labels = rows.map(function(r){ return timeLabel(r.at); });
+  var temp = rows.map(function(r){ return r.temp_c!=null?Number(r.temp_c):null; });
+  var lo = rows.map(function(r){ return r.target_low!=null?Number(r.target_low):null; });
+  var hi = rows.map(function(r){ return r.target_high!=null?Number(r.target_high):null; });
+  // "mat aan" als balkje onderaan: een vaste lage waarde waar mat_on=1, anders null
+  var base = temp.filter(function(v){return v!=null;});
+  var floor = base.length ? Math.min.apply(null, base) - 1.5 : 16;
+  var mat = rows.map(function(r){ return r.mat_on ? floor : null; });
+
+  var data = { labels: labels, datasets: [
+    { label:'Streef onder', data:lo, borderColor:'transparent', backgroundColor:'transparent', pointRadius:0, fill:false, order:5 },
+    { label:'Streefband', data:hi, borderColor:'transparent', backgroundColor:hexA(cssv('--accent','#8DB255'),0.16), pointRadius:0, fill:'-1', order:5 },
+    { label:'Mat aan', data:mat, borderColor:'transparent', backgroundColor:hexA(cssv('--orange','#F97316'),0.9), pointRadius:0, stepped:true, fill:{value:floor-0.6}, order:4 },
+    { label:'Temperatuur', data:temp, borderColor:cssv('--accent-l','#BBDD8C'), backgroundColor:cssv('--accent-l','#BBDD8C'), borderWidth:2, pointRadius:0, tension:0.3, spanGaps:true, order:1 }
+  ]};
+  var opts = { responsive:true, maintainAspectRatio:false, animation:false,
+    interaction:{ mode:'index', intersect:false },
+    plugins:{ legend:{ display:false },
+      tooltip:{ callbacks:{ label:function(ctx){
+        if(ctx.dataset.label==='Temperatuur'){ return 'Temp: '+nl1(ctx.parsed.y)+' °C'; }
+        return null;
+      } } }
+    },
+    scales:{
+      x:{ ticks:{ color:CHART_TICK, maxTicksLimit:8, font:{size:11} }, grid:{ display:false } },
+      y:{ ticks:{ color:CHART_TICK, font:{size:11}, callback:function(v){ return v+'°'; } }, grid:{ color:CHART_GRID } }
+    }
+  };
+  if(chart){ chart.data=data; chart.options=opts; chart.update(); }
+  else { chart = new Chart(canvas, { type:'line', data:data, options:opts }); }
+}
+
+// ── Instellingen ──────────────────────────────────────────────────────────────
+function fillSettings(s){
+  if(editing) return;
+  document.getElementById('f-enabled').checked = !!s.enabled;
+  document.getElementById('f-plug').value = s.plugIp || '';
+  document.getElementById('f-target').value = s.target;
+  document.getElementById('f-hyst').value = s.hyst;
+  document.getElementById('f-bandlow').value = s.bandLow;
+  document.getElementById('f-bandhigh').value = s.bandHigh;
+  document.getElementById('f-name').value = (s.recipe && s.recipe.name) || '';
+  document.getElementById('f-yeast').value = (s.recipe && s.recipe.yeast) || '';
+  document.getElementById('f-started').value = (s.recipe && s.recipe.startedAt) || '';
+
+  var sel = document.getElementById('f-sensor');
+  var opts = '<option value="">Eerste beschikbare sensor</option>';
+  (s.sensors||[]).forEach(function(se){
+    var lbl = se.room + (se.temp!=null?' — '+nl1(se.temp)+' °C':'') + (se.online?'':' (offline)');
+    opts += '<option value="'+esc(se.id)+'"'+(se.id===s.sensorId?' selected':'')+'>'+esc(lbl)+'</option>';
+  });
+  sel.innerHTML = opts;
+  updateBandExplain();
+}
+
+function updateBandExplain(){
+  var t = parseFloat(document.getElementById('f-target').value);
+  var h = parseFloat(document.getElementById('f-hyst').value);
+  var el = document.getElementById('band-explain');
+  if(isNaN(t)||isNaN(h)){ el.textContent=''; return; }
+  el.innerHTML = 'Mat <b>aan</b> onder '+nl1(t-h)+' °C, <b>uit</b> boven '+nl1(t+h)+' °C.';
+}
+
+function markEditing(){ editing = true; }
+['f-plug','f-target','f-hyst','f-bandlow','f-bandhigh','f-name','f-yeast','f-started','f-sensor','f-enabled'].forEach(function(id){
+  var el = document.getElementById(id);
+  el.addEventListener('input', markEditing);
+  el.addEventListener('change', markEditing);
+});
+['f-target','f-hyst'].forEach(function(id){ document.getElementById(id).addEventListener('input', updateBandExplain); });
+
+function saveSettings(e){
+  if(e) e.preventDefault();
+  var msg = document.getElementById('save-msg');
+  var body = {
+    enabled: document.getElementById('f-enabled').checked,
+    plugIp: document.getElementById('f-plug').value.trim(),
+    sensorId: document.getElementById('f-sensor').value,
+    target: parseFloat(document.getElementById('f-target').value),
+    hyst: parseFloat(document.getElementById('f-hyst').value),
+    bandLow: parseFloat(document.getElementById('f-bandlow').value),
+    bandHigh: parseFloat(document.getElementById('f-bandhigh').value),
+    recipe: {
+      name: document.getElementById('f-name').value.trim(),
+      yeast: document.getElementById('f-yeast').value.trim(),
+      startedAt: document.getElementById('f-started').value || null
+    }
+  };
+  msg.textContent = 'Opslaan…'; msg.className = 'save-msg';
+  fetch('/api/brouwen/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+    .then(function(r){return r.json();}).then(function(d){
+      if(d && d.ok){
+        editing = false; status = d;
+        msg.textContent = 'Opgeslagen'; msg.className = 'save-msg ok';
+        renderHero(); loadHistory();
+        setTimeout(function(){ msg.textContent=''; }, 2500);
+      } else {
+        msg.textContent = (d && d.error) || 'Opslaan mislukt'; msg.className = 'save-msg err';
+      }
+    }).catch(function(){ msg.textContent='Opslaan mislukt'; msg.className='save-msg err'; });
+  return false;
+}
+
+// ── Laden + pollen ──────────────────────────────────────────────────────────
+function loadStatus(){
+  fetch('/api/brouwen').then(function(r){return r.json();}).then(function(s){
+    status = s; renderHero(); fillSettings(s);
+  }).catch(function(){
+    document.getElementById('hero').innerHTML = '<div class="empty">Kon de brouwregeling niet laden.</div>';
+  });
+}
+
+document.getElementById('range-seg').addEventListener('click', function(e){
+  var b = e.target.closest('.seg-btn'); if(!b) return;
+  [].forEach.call(this.querySelectorAll('.seg-btn'), function(x){ x.classList.remove('is-on'); });
+  b.classList.add('is-on');
+  rangeHours = parseInt(b.getAttribute('data-h'),10) || 24;
+  loadHistory();
+});
+
+loadStatus();
+loadHistory();
+pollTimer = setInterval(function(){ loadStatus(); loadHistory(); }, 20000);
+</script>
+</body></html>

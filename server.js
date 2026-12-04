@@ -17,7 +17,7 @@ var PUBLIC_AVATARS = '/api/auth/avatar/';
 
 // Alleen voor de beheerder: de flows en de debugpagina (alles daaronder), en het instellen van modules en
 // koppelingen. Zolang er nog geen gebruikers zijn (iedereen deelt één PIN) geldt dit niet.
-var ADMIN_PREFIXES = ['/flows', '/debug', '/stoken', '/api/flows', '/api/debug'];
+var ADMIN_PREFIXES = ['/flows', '/debug', '/stoken', '/brouwen', '/api/flows', '/api/debug', '/api/brouwen'];
 var ADMIN_POSTS = ['/api/modules', '/api/discord', '/api/discord/test', '/api/camera', '/api/vaatwasser/config', '/api/vaatwasser/link', '/api/vaatwasser/unlink', '/api/afval/address', '/api/tapo/credentials', '/api/tapo/unlink', '/api/tapo/devices', '/api/tapo/room', '/api/tapo/poll-interval', '/api/tapo/alarm', '/api/tapo/alarm/stop'];
 
 // Een gast kijkt alleen: niets bedienen of instellen. Wat wel mag is in- en uitloggen en wat bij het eigen
@@ -53,6 +53,7 @@ var routes = [
   require("./routes/temperature"),
   require("./routes/gas"),
   require("./routes/heating"),
+  require("./routes/brouwen"),
   require("./routes/costs"),
   require("./routes/weather"),
   require("./routes/afval"),

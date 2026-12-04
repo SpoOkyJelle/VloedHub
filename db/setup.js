@@ -111,6 +111,21 @@ db.serialize(function() {
     ")"
   );
 
+  // Brouwregeling: de gistingstemperatuur (T310), de ingestelde band en of de warmtemat (P115) aan stond,
+  // per regel-tick gelogd (zie services/brouwen.js). Hiermee teken je het temperatuurverloop van de gisting.
+  db.run(
+    "CREATE TABLE IF NOT EXISTS brew_readings (" +
+    "  id INTEGER PRIMARY KEY AUTOINCREMENT," +
+    "  received_at TEXT NOT NULL," +
+    "  temp_c REAL," +
+    "  target_low REAL," +
+    "  target_high REAL," +
+    "  mat_on INTEGER," +
+    "  watts REAL" +
+    ")"
+  );
+  db.run("CREATE INDEX IF NOT EXISTS idx_brew_received ON brew_readings (received_at)", function() {});
+
   db.run(
     "CREATE TABLE IF NOT EXISTS flows (" +
     "  id INTEGER PRIMARY KEY AUTOINCREMENT," +

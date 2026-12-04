@@ -53,7 +53,9 @@ var plug = null;                      // { watts, on, name, updated }
 var sensors = [];                     // T310's onder de hub: [{ id, temp, humidity, online, name, model, room, shower, showerActive, updated }]
 var lastRaw = {};                     // kleine ruwe snippets voor de status (geen geheimen)
 
-var plugSession = null, hubSession = null;  // ingelogde apparaat-objecten, hergebruikt tussen polls
+// ingelogde apparaat-objecten, hergebruikt tussen polls, per rol: "plug" (wasmachine), "hub" (H100),
+// "brew" (de losse P115 onder de warmtemat). Elke rol houdt { ip, dev } bij.
+var sessions = {};
 
 // in-geheugen wasmachine-detectie
 var washState = "idle";               // idle | running | done
@@ -122,16 +124,15 @@ function validIp(ip) {
 // ── Inloggen op een apparaat (met hergebruik + opnieuw inloggen bij een fout) ──
 async function device(which, ip) {
   var cfg = load();
-  var cached = which === "plug" ? plugSession : hubSession;
+  var cached = sessions[which];
   if (cached && cached.ip === ip) return cached.dev;
   var dev = await tapoLib.loginDeviceByIp(cfg.email, cfg.password, ip);
-  var entry = { ip: ip, dev: dev };
-  if (which === "plug") plugSession = entry; else hubSession = entry;
+  sessions[which] = { ip: ip, dev: dev };
   return dev;
 }
 
 function dropSession(which) {
-  if (which === "plug") plugSession = null; else hubSession = null;
+  delete sessions[which];
 }
 
 // Voert fn(dev) uit; lukt dat niet, dan één keer opnieuw inloggen en opnieuw proberen
@@ -283,7 +284,7 @@ function setCredentials(email, password) {
   cfg.email = String(email).trim();
   cfg.password = String(password);
   save(cfg);
-  plugSession = hubSession = null; lastError = null;
+  sessions = {}; lastError = null;
   stopPolling(); start();
   return true;
 }
@@ -300,7 +301,7 @@ function setDevices(sel) {
   });
   if (sel.t310Id !== undefined) { if (sel.t310Id) cfg.t310Id = String(sel.t310Id); else delete cfg.t310Id; }
   save(cfg);
-  plugSession = hubSession = null;
+  sessions = {};
   if (cfg.email && cfg.password) { stopPolling(); start(); }
   return true;
 }
@@ -310,7 +311,7 @@ function unlink() {
   var cfg = load();
   ["email", "password", "hubIp", "plugIp", "t310Id", "sensors"].forEach(function(k) { delete cfg[k]; });
   save(cfg);
-  plugSession = hubSession = null; lastError = null;
+  sessions = {}; lastError = null;
   plug = null; sensors = []; lastRaw = {};
   washState = "idle"; showerState = {};
 }
@@ -425,6 +426,43 @@ function getAlarmTones(cb) {
     .then(function(r) { cb && cb(null, r); }).catch(function(e) { cb && cb(e.message, null); });
 }
 
+// ── Losse stekker voor het brouwen (P115 onder de warmtemat) ──────────────────
+// De brouwregeling (services/brouwen.js) leent de Tapo-login en stuurt hiermee een eigen stekker, los van
+// de wasmachine-stekker. Eigen sessie-rol "brew", dus het botst niet met de poll van plug/hub.
+function hasCredentials() { var c = load(); return !!(c.email && c.password); }
+
+// De T310's zoals ze bij de laatste poll zijn uitgelezen (voor de sensorkeuze op de brouwpagina en om de
+// gistingstemperatuur af te lezen). Kopie, zodat de beller de interne lijst niet wijzigt.
+function getSensors() {
+  return sensors.map(function(s) { return { id: s.id, name: s.name, model: s.model, room: s.room, temp: s.temp, humidity: s.humidity, online: s.online, updated: s.updated }; });
+}
+
+// Stand + vermogen van een stekker op een IP uitlezen → cb(err, { on, watts, name })
+function readPlugAt(ip, cb) {
+  var c = load();
+  if (!c.email || !c.password) return cb("niet gekoppeld");
+  if (!validIp(ip)) return cb("ongeldig IP");
+  var info = null;
+  withDevice("brew", ip, function(d) { return d.getDeviceInfo(); })
+    .then(function(i) { info = i; return withDevice("brew", ip, function(d) { return d.getEnergyUsage(); }); })
+    .then(function(energy) {
+      var mw = energy && energy.current_power != null ? Number(energy.current_power) : null;
+      var watts = mw != null ? Math.round((mw / 1000) * 10) / 10 : null;   // current_power is milliwatt
+      cb(null, { on: info && info.device_on != null ? !!info.device_on : (watts != null && watts > 0), watts: watts, name: (info && info.nickname) || "P115" });
+    })
+    .catch(function(e) { dropSession("brew"); cb(e.message); });
+}
+
+// Een stekker op een IP aan- of uitzetten → cb(err)
+function setPlugAt(ip, on, cb) {
+  var c = load();
+  if (!c.email || !c.password) return cb("niet gekoppeld");
+  if (!validIp(ip)) return cb("ongeldig IP");
+  withDevice("brew", ip, function(d) { return on ? d.turnOn() : d.turnOff(); })
+    .then(function() { cb(null); })
+    .catch(function(e) { dropSession("brew"); cb(e.message); });
+}
+
 // Huidige detectie-drempels (voor de export, zodat je ze later kunt laten bijstellen)
 function getTuning() {
   return {
@@ -462,5 +500,6 @@ module.exports = {
   start: start, getStatus: getStatus, getTuning: getTuning, refreshNow: refreshNow,
   setCredentials: setCredentials, setDevices: setDevices, unlink: unlink,
   setPollMinutes: setPollMinutes, setRoomName: setRoomName, setSensors: setSensors, setShower: setShower,
-  playAlarm: playAlarm, stopAlarm: stopAlarm, getAlarmTones: getAlarmTones
+  playAlarm: playAlarm, stopAlarm: stopAlarm, getAlarmTones: getAlarmTones,
+  hasCredentials: hasCredentials, getSensors: getSensors, readPlugAt: readPlugAt, setPlugAt: setPlugAt
 };
