@@ -291,8 +291,10 @@ document.addEventListener('click', function(e) {
 // ── Live refresh ──
 var lastPowerVal = null;
 var lastGasHeroFetch = 0;
-// Gasverbruik van vandaag naast het live wattage in het "Huidig verbruik"-blok. Gas verandert traag
-// (meterstand per uur), dus throttlen we naar elke 60s i.p.v. de 3s-lus van refresh().
+// Huidig gasdebiet naast het live wattage in het "Huidig verbruik"-blok. Gas is een oplopende meterstand
+// die trapsgewijs oploopt (meestal per uur), dus de hoofdwaarde is het verbruik over het laatste interval
+// in m³/u (het live-equivalent van het wattage); de dagtotaal staat in het subregeltje. Gas verandert
+// traag, dus throttlen we naar elke 60s i.p.v. de 3s-lus van refresh().
 function refreshHeroGas() {
   var el = document.getElementById('hero-gas');
   if (!el || !moduleOn('gas')) return;
@@ -300,15 +302,17 @@ function refreshHeroGas() {
   if (nowMs - lastGasHeroFetch < 60000) return;
   lastGasHeroFetch = nowMs;
   Promise.all([
+    fetch('/api/gas-now').then(function(r) { return r.json(); }).catch(function() { return {}; }),
     fetch('/api/day-comparison').then(function(r) { return r.json(); }),
     fetch('/api/costs').then(function(r) { return r.json(); }).catch(function() { return {}; })
   ]).then(function(res) {
     var e = document.getElementById('hero-gas'); if (!e) return;
-    var m3 = res[0].today ? res[0].today.gas_used : null;
-    var cost = res[1].day ? res[1].day.gas_cost : null;
-    e.innerHTML = (m3 != null ? nlNum(m3, 2) : '—') + '<span class="unit">m³</span>';
+    var rate = res[0] ? res[0].rate_m3h : null;
+    var m3 = res[1].today ? res[1].today.gas_used : null;
+    var cost = res[2].day ? res[2].day.gas_cost : null;
+    e.innerHTML = (rate != null ? nlNum(rate, 2) : '—') + '<span class="unit">m³/u</span>';
     var sub = document.getElementById('hero-gas-sub');
-    if (sub) sub.textContent = 'Gas vandaag' + (cost != null ? ' · €' + nlNum(cost, 2) : '');
+    if (sub) sub.textContent = 'Vandaag ' + (m3 != null ? nlNum(m3, 2) + ' m³' : '—') + (cost != null ? ' · €' + nlNum(cost, 2) : '');
   }).catch(function() {});
 }
 function refresh() {
