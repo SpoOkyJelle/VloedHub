@@ -155,3 +155,39 @@ body{
 .save-msg{ color:var(--dim); font-size:var(--fs-xs) }
 .save-msg.ok{ color:var(--green-l) }
 .save-msg.err{ color:var(--red-l) }
+
+/* ── Knopvarianten ── */
+.btn-sm{ padding:0.4rem 0.8rem; min-height:0; font-size:var(--fs-2xs) }
+.btn-quiet{ background:transparent; border-color:var(--border); color:var(--muted) }
+.btn-brew{ background:var(--brew); border-color:var(--brew); color:#241700 }
+.btn-brew:hover{ border-color:var(--brew); filter:brightness(1.07) }
+
+/* start/afrond-regel in de hero */
+.hero-controls{ display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem; margin-top:1rem }
+.done-note{ display:inline-flex; align-items:center; gap:0.4rem; color:var(--green-l); font-size:var(--fs-xs); font-weight:600 }
+
+/* ── Gistingsstatistiek ── */
+.stats{ display:grid; grid-template-columns:repeat(auto-fit, minmax(7rem, 1fr)); gap:0.6rem }
+.stat{ background:var(--surface2); border:1px solid var(--border); border-radius:var(--r-md); padding:0.7rem 0.8rem }
+.stat-val{ font-size:var(--fs-lg); font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-0.01em }
+.stat-lbl{ color:var(--muted); font-size:var(--fs-2xs); margin-top:0.1rem }
+.stat-sub{ color:var(--dim); font-size:var(--fs-2xs); margin-top:0.15rem }
+
+/* ── Alcohol / dichtheid ── */
+.abv-pill{ font-size:var(--fs-xs); font-weight:700; padding:0.3rem 0.7rem; border-radius:var(--r-pill);
+  color:var(--brew); border:1px solid rgba(246,168,33,0.4); background:rgba(246,168,33,0.1); font-variant-numeric:tabular-nums }
+.grav-sum{ display:flex; flex-wrap:wrap; gap:0.4rem 1.4rem; margin-bottom:0.7rem; color:var(--dim); font-size:var(--fs-xs) }
+.grav-sum b{ color:var(--text); font-weight:700; margin-right:0.3rem; font-variant-numeric:tabular-nums }
+.g-list{ display:flex; flex-direction:column; gap:0.3rem }
+.g-row{ display:flex; align-items:center; gap:0.6rem; padding:0.45rem 0.65rem;
+  background:var(--surface2); border:1px solid var(--border); border-radius:var(--r-sm) }
+.g-date{ flex:1; color:var(--muted); font-size:var(--fs-xs) }
+.g-tag{ display:inline-block; margin-left:0.4rem; padding:0.05rem 0.4rem; border-radius:var(--r-pill);
+  background:rgba(var(--overlay-rgb),0.1); color:var(--dim); font-size:var(--fs-2xs); font-weight:700 }
+.g-sg{ font-weight:700; font-variant-numeric:tabular-nums; font-size:var(--fs-sm) }
+.g-x{ border:none; background:transparent; color:var(--dim); cursor:pointer; padding:0.2rem; font-size:var(--fs-xs); border-radius:var(--r-sm) }
+.g-x:hover{ color:var(--red-l); background:rgba(var(--overlay-rgb),0.08) }
+.grav-add{ display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.8rem }
+.grav-add input{ flex:1 1 9rem; min-width:0; background:var(--surface2); border:1px solid var(--border-strong);
+  border-radius:var(--r-md); color:var(--text); font-family:inherit; font-size:var(--fs-sm); padding:0.5rem 0.7rem; min-height:var(--tap) }
+.grav-add input:focus{ outline:none; border-color:var(--accent-l) }

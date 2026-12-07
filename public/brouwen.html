@@ -25,6 +25,11 @@
 
   <section class='hero' id='hero'><div class='empty'>Laden…</div></section>
 
+  <section class='panel' id='stats-panel' hidden>
+    <h2 class='panel-title'>Deze gisting</h2>
+    <div class='stats' id='stats'></div>
+  </section>
+
   <section class='panel'>
     <div class='panel-head'>
       <h2 class='panel-title'>Temperatuurverloop</h2>
@@ -36,6 +41,20 @@
     </div>
     <div class='chart-wrap'><canvas id='chart'></canvas></div>
     <p class='chart-note'>De lijn is de gistingstemperatuur; de groene band is het streefbereik. Oranje stukjes onderaan: de mat stond toen aan.</p>
+  </section>
+
+  <section class='panel'>
+    <div class='panel-head'>
+      <h2 class='panel-title'>Alcohol &amp; dichtheid</h2>
+      <span class='abv-pill' id='abv-pill' hidden></span>
+    </div>
+    <div class='grav' id='grav'></div>
+    <form class='grav-add' id='grav-add' onsubmit='return addGravity(event)'>
+      <input id='g-sg' type='number' step='0.001' min='0.980' max='1.200' placeholder='SG, bijv. 1.090' aria-label='Soortelijk gewicht'>
+      <input id='g-at' type='date' aria-label='Datum van de meting'>
+      <button class='btn' type='submit'><i class='fa-solid fa-plus'></i> Meting</button>
+    </form>
+    <p class='hint'>Meet met een hydrometer. De eerste meting is je begin-SG (OG); daarna reken ik het alcoholpercentage uit het verschil: ABV = (OG − SG) × 131,25.</p>
   </section>
 
   <section class='panel'>
@@ -86,6 +105,26 @@
       </div>
       <p class='hint'>Voor Mangrove Jack's M05 is 18–23 °C een goed bereik. Boven de bovengrens gaat de mat sowieso uit.</p>
 
+      <div class='subhead'>Meldingen &amp; mat</div>
+      <div class='row row-switch'>
+        <div class='row-text'>
+          <div class='row-title'>Waarschuwen buiten de band</div>
+          <div class='row-desc'>Discord-melding als de gisting te lang buiten 18–23 °C zit.</div>
+        </div>
+        <label class='switch'><input type='checkbox' id='f-notify'><span class='slider'></span></label>
+      </div>
+      <div class='grid2'>
+        <div class='field'>
+          <label for='f-alert'>Melden na (min)</label>
+          <input id='f-alert' type='number' step='1' min='5' max='720'>
+        </div>
+        <div class='field'>
+          <label for='f-watts'>Vermogen mat (W)</label>
+          <input id='f-watts' type='number' step='1' min='1' max='500'>
+          <p class='hint'>Voor de energieschatting als de stekker even geen meting geeft.</p>
+        </div>
+      </div>
+
       <div class='subhead'>Recept</div>
       <div class='grid2'>
         <div class='field'>
@@ -131,11 +170,22 @@ function hexA(hex,a){ var h=hex.replace('#',''); if(h.length===3) h=h[0]+h[0]+h[
 function timeLabel(iso){ return (iso||'').slice(11,16); }
 
 // ── Hero ──────────────────────────────────────────────────────────────────
-function daysBrewing(startedAt){
+function parseStart(startedAt){
   if(!startedAt) return null;
-  var d = new Date(startedAt+'T00:00:00');
-  if(isNaN(d)) return null;
-  return Math.max(0, Math.floor((Date.now()-d.getTime())/86400000));
+  var d = new Date(startedAt.indexOf('T')!==-1 ? startedAt : startedAt+'T00:00:00');
+  return isNaN(d) ? null : d;
+}
+function daysBrewing(startedAt){
+  var d = parseStart(startedAt);
+  return d ? Math.max(0, Math.floor((Date.now()-d.getTime())/86400000)) : null;
+}
+function nl0(v){ if(v==null||isNaN(v)) return '—'; return Math.round(Number(v)).toLocaleString('nl-NL'); }
+function eur(v){ if(v==null||isNaN(v)) return '—'; return '€ '+Number(v).toFixed(2).replace('.',','); }
+function durText(hours){
+  if(hours==null) return '—';
+  var d=Math.floor(hours/24), h=Math.round(hours%24);
+  if(d>0) return d+' d '+h+' u';
+  return h+' u';
 }
 
 function heroState(s){
@@ -159,13 +209,28 @@ function renderHero(){
   var onLo = Math.max(0, Math.min(100, (s.onBelow-lo)/span*100));
   var offHi = Math.max(0, Math.min(100, (s.offAbove-lo)/span*100));
 
-  var days = daysBrewing(s.recipe && s.recipe.startedAt);
+  var started = s.recipe && s.recipe.startedAt;
+  var finished = s.recipe && s.recipe.finishedAt;
+  var days = daysBrewing(started);
   var facts = '<div class="hero-facts">'+
     '<span class="fact '+(s.matOn?'on':'')+'"><i class="fa-solid fa-fire"></i> Mat '+(s.matOn?'aan':'uit')+(s.watts!=null?' · '+nl1(s.watts)+' W':'')+'</span>'+
     '<span class="fact"><i class="fa-solid fa-bullseye"></i> Streef '+nl1(s.target)+' °C (±'+nl1(s.hyst)+')</span>'+
     (s.sensorRoom?'<span class="fact"><i class="fa-solid fa-location-dot"></i> '+esc(s.sensorRoom)+'</span>':'')+
-    (days!=null?'<span class="fact"><i class="fa-solid fa-calendar-day"></i> Dag '+days+'</span>':'')+
+    (days!=null?'<span class="fact"><i class="fa-solid fa-calendar-day"></i> '+(finished?'Afgerond':'Dag '+days)+'</span>':'')+
     '</div>';
+
+  var controls = '<div class="hero-controls">';
+  if(!started){
+    controls += '<button class="btn btn-brew" onclick="startFerment(false)"><i class="fa-solid fa-play"></i> Gisting starten</button>';
+  } else if(finished){
+    controls += '<span class="done-note"><i class="fa-solid fa-flag-checkered"></i> Afgerond op '+esc(finished.slice(0,10))+'</span>'+
+      '<button class="btn btn-sm" onclick="startFerment(true)"><i class="fa-solid fa-rotate-left"></i> Nieuwe batch</button>';
+  } else {
+    controls += '<button class="btn btn-sm" onclick="finishFerment()"><i class="fa-solid fa-flag-checkered"></i> Afronden</button>'+
+      '<button class="btn btn-sm btn-quiet" onclick="startFerment(true)"><i class="fa-solid fa-rotate-left"></i> Opnieuw starten</button>';
+  }
+  controls += '</div>';
+  facts += controls;
 
   var meter = '<div class="meter">'+
       '<div class="meter-track">'+
@@ -226,6 +291,89 @@ function renderChart(rows){
   else { chart = new Chart(canvas, { type:'line', data:data, options:opts }); }
 }
 
+// ── Gistingsstatistiek ────────────────────────────────────────────────────────
+function loadStats(){
+  if(!status || !(status.recipe && status.recipe.startedAt)){
+    document.getElementById('stats-panel').hidden = true; return;
+  }
+  fetch('/api/brouwen/stats').then(function(r){return r.json();}).then(function(d){
+    var panel = document.getElementById('stats-panel');
+    if(!d || !d.stats){ panel.hidden = true; return; }
+    panel.hidden = false;
+    renderStats(d.stats);
+  }).catch(function(){});
+}
+function statCell(label, value, sub){
+  return '<div class="stat"><div class="stat-val">'+value+'</div><div class="stat-lbl">'+label+'</div>'+(sub?'<div class="stat-sub">'+sub+'</div>':'')+'</div>';
+}
+function renderStats(st){
+  var el = document.getElementById('stats');
+  var energy = nl1(st.kwh)+' kWh'+(st.cost!=null?' · '+eur(st.cost):'');
+  el.innerHTML =
+    statCell('Looptijd', durText(st.hours), st.finishedAt?'afgerond':'loopt') +
+    statCell('Gem. temp', nl1(st.avgTemp)+'°', nl1(st.minTemp)+'° – '+nl1(st.maxTemp)+'°') +
+    statCell('In de band', st.inBandPct!=null?st.inBandPct+'%':'—', 'van de tijd') +
+    statCell('Mat aan', durText(st.matOnHours), (st.matOnPct!=null?st.matOnPct+'% v.d. tijd':'')) +
+    statCell('Energie', energy, 'schatting');
+}
+
+// ── Alcohol / dichtheid ─────────────────────────────────────────────────────
+function renderGravity(){
+  var s = status;
+  var g = (s.recipe && s.recipe.gravity) || [];
+  var sum = s.gravity || {};
+  var pill = document.getElementById('abv-pill');
+  if(sum.abv!=null && sum.count>0){ pill.hidden=false; pill.textContent = '≈ '+nl1(sum.abv)+'% vol'; }
+  else { pill.hidden=true; }
+
+  var el = document.getElementById('grav');
+  if(!g.length){ el.innerHTML = '<div class="empty">Nog geen metingen. Voeg je begin-SG toe om het alcoholpercentage te volgen.</div>'; return; }
+
+  var head = '<div class="grav-sum">'+
+    '<span><b>OG</b> '+(sum.og!=null?sum.og.toFixed(3):'—')+'</span>'+
+    '<span><b>SG nu</b> '+(sum.sg!=null?sum.sg.toFixed(3):'—')+'</span>'+
+    '<span><b>ABV</b> '+(sum.abv!=null?'≈ '+nl1(sum.abv)+'%':'—')+'</span>'+
+    '<span><b>Vergist</b> '+(sum.attenuation!=null?sum.attenuation+'%':'—')+'</span>'+
+    '</div>';
+  var rows = g.map(function(r,i){
+    var tag = i===0 ? '<span class="g-tag">OG</span>' : (i===g.length-1 ? '<span class="g-tag">nu</span>' : '');
+    return '<div class="g-row"><span class="g-date">'+esc(r.at)+' '+tag+'</span>'+
+      '<span class="g-sg">'+Number(r.sg).toFixed(3)+'</span>'+
+      '<button class="g-x" onclick="removeGravity('+i+')" aria-label="Verwijder meting"><i class="fa-solid fa-xmark"></i></button></div>';
+  }).join('');
+  el.innerHTML = head + '<div class="g-list">'+rows+'</div>';
+}
+
+function startFerment(restart){
+  if(restart && !confirm('Een nieuwe batch starten? De looptijd en statistiek beginnen opnieuw.')) return;
+  fetch('/api/brouwen/start',{method:'POST'}).then(function(r){return r.json();}).then(function(d){
+    if(d && d.ok){ editing=false; status=d; renderHero(); fillSettings(d); renderGravity(); loadStats(); loadHistory(); }
+  }).catch(function(){});
+}
+function finishFerment(){
+  if(!confirm('Deze gisting afronden?')) return;
+  fetch('/api/brouwen/finish',{method:'POST'}).then(function(r){return r.json();}).then(function(d){
+    if(d && d.ok){ status=d; renderHero(); renderGravity(); loadStats(); }
+  }).catch(function(){});
+}
+function addGravity(e){
+  if(e) e.preventDefault();
+  var sgEl=document.getElementById('g-sg'), atEl=document.getElementById('g-at');
+  var sg=parseFloat(sgEl.value);
+  if(isNaN(sg)) return false;
+  fetch('/api/brouwen/gravity',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sg:sg, at:atEl.value||undefined})})
+    .then(function(r){return r.json();}).then(function(d){
+      if(d && d.ok){ sgEl.value=''; atEl.value=''; status=d; renderGravity(); renderHero(); }
+      else if(d && d.error){ alert(d.error); }
+    }).catch(function(){});
+  return false;
+}
+function removeGravity(i){
+  fetch('/api/brouwen/gravity/'+i,{method:'DELETE'}).then(function(r){return r.json();}).then(function(d){
+    if(d){ status=d; renderGravity(); renderHero(); }
+  }).catch(function(){});
+}
+
 // ── Instellingen ──────────────────────────────────────────────────────────────
 function fillSettings(s){
   if(editing) return;
@@ -235,9 +383,12 @@ function fillSettings(s){
   document.getElementById('f-hyst').value = s.hyst;
   document.getElementById('f-bandlow').value = s.bandLow;
   document.getElementById('f-bandhigh').value = s.bandHigh;
+  document.getElementById('f-notify').checked = !!s.notify;
+  document.getElementById('f-alert').value = s.alertMin;
+  document.getElementById('f-watts').value = s.matWatts;
   document.getElementById('f-name').value = (s.recipe && s.recipe.name) || '';
   document.getElementById('f-yeast').value = (s.recipe && s.recipe.yeast) || '';
-  document.getElementById('f-started').value = (s.recipe && s.recipe.startedAt) || '';
+  document.getElementById('f-started').value = (s.recipe && s.recipe.startedAt) ? s.recipe.startedAt.slice(0,10) : '';
 
   var sel = document.getElementById('f-sensor');
   var opts = '<option value="">Eerste beschikbare sensor</option>';
@@ -258,7 +409,7 @@ function updateBandExplain(){
 }
 
 function markEditing(){ editing = true; }
-['f-plug','f-target','f-hyst','f-bandlow','f-bandhigh','f-name','f-yeast','f-started','f-sensor','f-enabled'].forEach(function(id){
+['f-plug','f-target','f-hyst','f-bandlow','f-bandhigh','f-notify','f-alert','f-watts','f-name','f-yeast','f-started','f-sensor','f-enabled'].forEach(function(id){
   var el = document.getElementById(id);
   el.addEventListener('input', markEditing);
   el.addEventListener('change', markEditing);
@@ -276,6 +427,9 @@ function saveSettings(e){
     hyst: parseFloat(document.getElementById('f-hyst').value),
     bandLow: parseFloat(document.getElementById('f-bandlow').value),
     bandHigh: parseFloat(document.getElementById('f-bandhigh').value),
+    notify: document.getElementById('f-notify').checked,
+    alertMin: parseInt(document.getElementById('f-alert').value,10),
+    matWatts: parseFloat(document.getElementById('f-watts').value),
     recipe: {
       name: document.getElementById('f-name').value.trim(),
       yeast: document.getElementById('f-yeast').value.trim(),
@@ -288,7 +442,7 @@ function saveSettings(e){
       if(d && d.ok){
         editing = false; status = d;
         msg.textContent = 'Opgeslagen'; msg.className = 'save-msg ok';
-        renderHero(); loadHistory();
+        renderHero(); renderGravity(); loadStats(); loadHistory();
         setTimeout(function(){ msg.textContent=''; }, 2500);
       } else {
         msg.textContent = (d && d.error) || 'Opslaan mislukt'; msg.className = 'save-msg err';
@@ -300,7 +454,7 @@ function saveSettings(e){
 // ── Laden + pollen ──────────────────────────────────────────────────────────
 function loadStatus(){
   fetch('/api/brouwen').then(function(r){return r.json();}).then(function(s){
-    status = s; renderHero(); fillSettings(s);
+    status = s; renderHero(); fillSettings(s); renderGravity();
   }).catch(function(){
     document.getElementById('hero').innerHTML = '<div class="empty">Kon de brouwregeling niet laden.</div>';
   });
@@ -316,6 +470,7 @@ document.getElementById('range-seg').addEventListener('click', function(e){
 
 loadStatus();
 loadHistory();
-pollTimer = setInterval(function(){ loadStatus(); loadHistory(); }, 20000);
+loadStats();
+pollTimer = setInterval(function(){ loadStatus(); loadHistory(); loadStats(); }, 20000);
 </script>
 </body></html>

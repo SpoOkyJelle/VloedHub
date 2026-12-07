@@ -60,6 +60,43 @@ module.exports = function(req, res) {
     return true;
   }
 
+  // Gistingsstatistiek sinds de start (tempverloop, % in band, mat-draaitijd, energie/kosten)
+  if (req.method === "GET" && req.url === "/api/brouwen/stats") {
+    brouwen.getStats(function(err, stats) { json(res, 200, { ok: !err, stats: stats || null }); });
+    return true;
+  }
+
+  // Gisting starten (nu) — zet de regeling meteen aan
+  if (req.method === "POST" && req.url === "/api/brouwen/start") {
+    brouwen.startFermentation();
+    json(res, 200, Object.assign({ ok: true }, brouwen.getStatus()));
+    return true;
+  }
+
+  // Lopende gisting afronden (legt de eindtijd vast)
+  if (req.method === "POST" && req.url === "/api/brouwen/finish") {
+    var okF = brouwen.finishFermentation();
+    json(res, okF ? 200 : 400, Object.assign({ ok: !!okF, error: okF ? null : "Er loopt geen gisting" }, brouwen.getStatus()));
+    return true;
+  }
+
+  // Hydrometermeting toevoegen: { at?, sg }
+  if (req.method === "POST" && req.url === "/api/brouwen/gravity") {
+    readBody(req, function(data) {
+      if (!data || !brouwen.addGravity(data)) return json(res, 400, { ok: false, error: "Vul een SG tussen 0,980 en 1,200 in" });
+      json(res, 200, Object.assign({ ok: true }, brouwen.getStatus()));
+    });
+    return true;
+  }
+
+  // Hydrometermeting verwijderen: /api/brouwen/gravity/<index>
+  var gdel = req.method === "DELETE" && req.url.match(/^\/api\/brouwen\/gravity\/(\d+)$/);
+  if (gdel) {
+    var okG = brouwen.removeGravity(gdel[1]);
+    json(res, okG ? 200 : 404, Object.assign({ ok: okG }, brouwen.getStatus()));
+    return true;
+  }
+
   // Nu meteen bijsturen en de verse status teruggeven
   if (req.method === "POST" && req.url === "/api/brouwen/refresh") {
     brouwen.refreshNow();
