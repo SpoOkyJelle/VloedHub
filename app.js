@@ -30,6 +30,7 @@ var nlalert    = require("./services/nlalert");
 var p2000      = require("./services/p2000");
 var ziggo      = require("./services/ziggo");
 var presence   = require("./services/presence");
+var stokenAuto = require("./services/stokenauto");
 var eetpoll    = require("./services/eetpoll");
 var db        = require("./db/setup");
 
@@ -52,6 +53,7 @@ nlalert.start();
 p2000.start();
 ziggo.start();
 presence.start();
+stokenAuto.start();
 eetpoll.start();
 
 server.listen(PORT, "0.0.0.0", function() {

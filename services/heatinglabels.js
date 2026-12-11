@@ -93,4 +93,22 @@ function setDay(day, ids) {
   return true;
 }
 
-module.exports = { get: get, addLabel: addLabel, removeLabel: removeLabel, setDay: setDay };
+function hasLabel(id) {
+  return load().labels.some(function (l) { return l.id === String(id); });
+}
+
+// Eén label aan een dag toevoegen zonder de labels die er al op staan te wissen (anders dan setDay, dat
+// de hele dag overschrijft). Zo mag het automatisch labelen (services/stokenauto) naast handmatige labels
+// bestaan. Geeft false als de datum ongeldig is of het label niet (meer) bestaat.
+function addDayLabel(day, id) {
+  if (!DATE_RE.test(String(day || ""))) return false;
+  var d = load();
+  if (!d.labels.some(function (l) { return l.id === id; })) return false;
+  var cur = d.days[day] || [];
+  if (cur.indexOf(id) !== -1) return true;
+  d.days[day] = cur.concat([id]);
+  save(d);
+  return true;
+}
+
+module.exports = { get: get, addLabel: addLabel, removeLabel: removeLabel, setDay: setDay, hasLabel: hasLabel, addDayLabel: addDayLabel };

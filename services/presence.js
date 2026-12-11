@@ -403,6 +403,27 @@ function remove(id) {
   if (people.length !== before) save();
 }
 
+// Namen van wie er nú thuis is: de netwerk-gevolgde personen die thuis zijn, plus (als tado aanstaat) de
+// telefoons uit tado°-geofencing. Ontdubbeld op naam (hoofdletters genegeerd). Dit is de bron voor het
+// automatisch labelen van stookdagen (zie services/stokenauto).
+function homeNames() {
+  var out = [], seen = {};
+  function add(name) {
+    var n = String(name == null ? "" : name).trim();
+    if (!n) return;
+    var k = n.toLowerCase();
+    if (seen[k]) return;
+    seen[k] = true;
+    out.push(n);
+  }
+  people.forEach(function(p) { if (p.home) add(p.name); });
+  if (modules.isOn("tado")) {
+    var pres = tado.getPresence() || {};
+    (pres.devices || []).forEach(function(d) { if (d.atHome) add(d.name); });
+  }
+  return out;
+}
+
 // Van welk adres elke soort gegevens binnenkomt (P1-meter, sensoren, ledstrips), met het laatste moment
 function getSources() {
   var list = [];
@@ -445,4 +466,4 @@ function start() {
   setInterval(check, CHECK_INTERVAL);
 }
 
-module.exports = { getStatus: getStatus, claim: claim, remove: remove, sawRequest: sawRequest, scan: scan, setDevice: setDevice, getLastScan: function() { return lastScan; }, check: check, start: start, parseNeighbors: parseNeighbors };
+module.exports = { getStatus: getStatus, claim: claim, remove: remove, sawRequest: sawRequest, scan: scan, setDevice: setDevice, getLastScan: function() { return lastScan; }, check: check, start: start, parseNeighbors: parseNeighbors, homeNames: homeNames };

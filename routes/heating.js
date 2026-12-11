@@ -5,6 +5,7 @@ var time = require("../utils/time");
 var tado = require("../services/tado");
 var weather = require("../services/weather");
 var heatingLabels = require("../services/heatinglabels");
+var stokenAuto = require("../services/stokenauto");
 
 var STOKEN_HTML = fs.readFileSync(path.join(__dirname, "../public/stoken.html"), "utf8");
 
@@ -129,6 +130,27 @@ module.exports = function(req, res) {
       var ok = data && heatingLabels.setDay(data.day, data.ids);
       res.writeHead(ok ? 200 : 400, { "Content-Type": "application/json" });
       res.end(JSON.stringify(ok ? { ok: true, days: heatingLabels.get().days } : { ok: false, error: "Ongeldige datum" }));
+    });
+    return true;
+  }
+
+  // ── Automatisch labelen op aanwezigheid ──
+  // Instelling + wie er welke dag thuis was (voor de Stoken-pagina)
+  if (req.method === "GET" && req.url === "/api/heating/auto") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(stokenAuto.getConfig()));
+    return true;
+  }
+
+  // Instelling bijwerken: { enabled, workdayLabelId, weekendLabelId }
+  if (req.method === "POST" && req.url === "/api/heating/auto") {
+    var abody = "";
+    req.on("data", function (c) { abody += c; });
+    req.on("end", function () {
+      var data; try { data = JSON.parse(abody); } catch (e) { data = null; }
+      var out = data ? stokenAuto.setConfig(data) : null;
+      res.writeHead(out ? 200 : 400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(out ? { ok: true, config: out } : { ok: false, error: "Ongeldige instelling" }));
     });
     return true;
   }

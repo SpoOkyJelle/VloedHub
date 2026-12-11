@@ -33,6 +33,11 @@
     </form>
   </section>
 
+  <section class='panel' id='auto-panel' hidden>
+    <h2 class='panel-title'>Automatisch labelen</h2>
+    <div id='auto-body'></div>
+  </section>
+
   <section id='weeks'><div class='empty pad'>Laden…</div></section>
 
   <section class='panel' id='compare-panel' hidden>
@@ -59,6 +64,8 @@ var dayLabels = {};     // { "YYYY-MM-DD": [labelId,...] }
 var days = [];          // efficiency-rijen (day, gas, hdd, m3_per_hdd, out_temp, ...)
 var gasPrice = null;    // €/m³
 var selId = null;       // gekozen "thuiswerk"-label
+var autoCfg = null;     // instelling automatisch labelen
+var presenceByDay = {}; // { "YYYY-MM-DD": ["Naam",...] } — wie er die dag thuis was
 var weekCharts = [];
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -91,12 +98,15 @@ function load(){
   Promise.all([
     fetch('/api/heating/labels').then(function(r){return r.json();}),
     fetch('/api/heating/efficiency?days=90').then(function(r){return r.json();}),
-    fetch('/api/prices').then(function(r){return r.json();}).catch(function(){return {};})
+    fetch('/api/prices').then(function(r){return r.json();}).catch(function(){return {};}),
+    fetch('/api/heating/auto').then(function(r){return r.json();}).catch(function(){return null;})
   ]).then(function(res){
     labels = (res[0] && res[0].labels) || [];
     dayLabels = (res[0] && res[0].days) || {};
     days = (res[1] && res[1].days) || [];
     gasPrice = res[2] && res[2].gas_eur_m3 != null ? Number(res[2].gas_eur_m3) : null;
+    autoCfg = res[3] || null;
+    presenceByDay = (autoCfg && autoCfg.days) || {};
 
     var stored = null; try { stored = localStorage.getItem(SEL_KEY); } catch(e){}
     selId = (stored && labelById(stored)) ? stored : defaultLabel();
@@ -108,7 +118,46 @@ function load(){
   });
 }
 
-function renderAll(){ renderHero(); renderLabelbar(); renderWeeks(); renderCompare(); }
+function renderAll(){ renderHero(); renderLabelbar(); renderAuto(); renderWeeks(); renderCompare(); }
+
+// ── Automatisch labelen op aanwezigheid ──
+function labelOptions(sel){
+  return '<option value="">— geen —</option>' + labels.map(function(l){
+    return '<option value="'+l.id+'"'+(l.id===sel?' selected':'')+'>'+esc(l.name)+'</option>';
+  }).join('');
+}
+function renderAuto(){
+  var panel = document.getElementById('auto-panel');
+  var el = document.getElementById('auto-body');
+  if (!autoCfg){ panel.hidden = true; return; }
+  panel.hidden = false;
+  var c = autoCfg;
+  var ww = c.workWindow || [9,17], dw = c.dayWindow || [9,23];
+  var wh = nl((c.workMinutes||120)/60, 1), dh = nl((c.weekendMinutes||360)/60, 1);
+  el.innerHTML =
+    '<label class="auto-toggle"><input type="checkbox" id="auto-enabled"'+(c.enabled?' checked':'')+' onchange="saveAuto()">'+
+      '<span><b>Dagen automatisch labelen op wie er thuis was</b>'+
+      '<span class="auto-hint">VloedHub kijkt elke minuut wie er thuis is (netwerk + tado) en plakt het label zelf op de dag. Haal je een label handmatig weg, dan blijft het weg.</span></span></label>'+
+    '<div class="auto-rows'+(c.enabled?'':' is-off')+'">'+
+      '<div class="auto-row"><div class="auto-cap">Doordeweekse thuiswerkdag'+
+        '<span class="auto-sub">ma–vr · ≥ '+wh+' u thuis tussen '+ww[0]+':00–'+ww[1]+':00</span></div>'+
+        '<select id="auto-workday" onchange="saveAuto()">'+labelOptions(c.workdayLabelId)+'</select></div>'+
+      '<div class="auto-row"><div class="auto-cap">Weekend — hele dag thuis'+
+        '<span class="auto-sub">za/zo · ≥ '+dh+' u thuis tussen '+dw[0]+':00–'+dw[1]+':00</span></div>'+
+        '<select id="auto-weekend" onchange="saveAuto()">'+labelOptions(c.weekendLabelId)+'</select></div>'+
+    '</div>'+
+    (labels.length ? '' : '<p class="auto-note">Maak eerst hierboven een label aan (bijv. “Thuiswerk” en “Weekend thuis”), dan kun je ze hier kiezen.</p>');
+}
+function saveAuto(){
+  var enEl = document.getElementById('auto-enabled');
+  var wEl = document.getElementById('auto-workday'), kEl = document.getElementById('auto-weekend');
+  var body = { enabled: !!(enEl && enEl.checked),
+    workdayLabelId: wEl ? wEl.value : '', weekendLabelId: kEl ? kEl.value : '' };
+  fetch('/api/heating/auto',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+    .then(function(r){return r.json();}).then(function(d){
+      if(d&&d.ok&&d.config){ autoCfg=d.config; presenceByDay=d.config.days||{}; renderAuto(); }
+    }).catch(function(){});
+}
 
 // ── Rekenkern: normale efficiëntie en thuiswerk-meerkosten ──
 function baselineEff(){
@@ -268,8 +317,11 @@ function renderWeeks(){
         return '<button class="chip chip-toggle'+(on?' on':'')+'" style="--chip:'+l.color+'" aria-pressed="'+on+
           '" onclick="toggleDay(\''+r.day+'\',\''+l.id+'\')"><span class="dot"></span>'+esc(l.name)+'</button>';
       }).join('') : '<span class="muted-note">Maak eerst een label aan.</span>';
+      var who = presenceByDay[r.day] || [];
+      var whoHtml = who.length ? '<div class="day-who"><i class="fa-solid fa-house-user"></i>'+
+        who.map(function(n){ return '<span class="who">'+esc(n)+'</span>'; }).join('')+'</div>' : '';
       return '<div class="day"><div class="day-head"><span class="day-date">'+longDate(r.day)+
-        '</span><span class="day-val">'+val+'</span></div><div class="day-chips">'+chips+'</div></div>';
+        '</span><span class="day-val">'+val+'</span></div>'+whoHtml+'<div class="day-chips">'+chips+'</div></div>';
     }).join('');
 
     return '<article class="entry">'+
